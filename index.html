@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DR3Viewer Web</title>
+    <style>
+      :root { color-scheme: dark; --fg: #e8ecf4; --muted: #9aa4b8; --panel: rgba(8, 10, 18, 0.72); --accent: #5ab0ff; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; background: #000; color: var(--fg); font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+      #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 14px;
+        padding: 36px 18px 12px; background: linear-gradient(to top, rgba(0, 0, 0, 0.88), rgba(0, 0, 0, 0.55) 55%, rgba(0, 0, 0, 0));
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
+      #bottom svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7)); }
+      button, select { background: #1b2233; color: var(--fg); border: 1px solid #2e3850; border-radius: 6px; padding: 5px 12px; font: inherit; cursor: pointer; }
+      button:hover, select:hover { border-color: var(--accent); }
+      .icon-btn { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%;
+        background: transparent; color: var(--fg); opacity: 0.85; transition: opacity 0.15s, background 0.15s; }
+      .icon-btn:hover:not(:disabled) { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+      .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+      .icon-btn:disabled { opacity: 0.35; cursor: default; }
+      .icon-btn svg { width: 22px; height: 22px; fill: currentColor; }
+      #play .i-pause, #play.playing .i-play { display: none; }
+      #play.playing .i-pause { display: block; }
+      #time { flex: none; font: 12px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+      #seek { --progress: 0%; flex: 1; min-width: 60px; height: 16px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+      #seek:disabled { cursor: default; opacity: 0.4; }
+      #seek:focus-visible { outline: none; }
+      #seek::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; transition: height 0.12s;
+        background: linear-gradient(to right, var(--accent) var(--progress), rgba(255, 255, 255, 0.22) var(--progress)); }
+      #seek::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); }
+      #seek::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+      #seek::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%;
+        background: #fff; box-shadow: 0 0 0 0 rgba(90, 176, 255, 0.4); transform: scale(0); transition: transform 0.12s, box-shadow 0.12s; }
+      #seek::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; transform: scale(0); transition: transform 0.12s; }
+      #seek:not(:disabled):hover::-webkit-slider-thumb, #seek:focus-visible::-webkit-slider-thumb, #seek:active::-webkit-slider-thumb { transform: scale(1); }
+      #seek:not(:disabled):hover::-moz-range-thumb, #seek:focus-visible::-moz-range-thumb, #seek:active::-moz-range-thumb { transform: scale(1); }
+      #seek:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(90, 176, 255, 0.4); }
+      .icon-btn[aria-expanded="true"] { opacity: 1; background: rgba(255, 255, 255, 0.1); }
+      #settings[aria-expanded="true"] svg { transform: rotate(45deg); }
+      #settings svg { transition: transform 0.2s; }
+      @media (max-width: 480px) { #bottom { gap: 8px; padding: 24px 10px 8px; } }
+
+      #stats { position: fixed; top: 10px; right: 12px; z-index: 2; padding: 6px 9px; border-radius: 6px; pointer-events: none;
+        background: rgba(0, 0, 0, 0.55); font: 11px/1.45 ui-monospace, monospace; font-variant-numeric: tabular-nums;
+        color: var(--muted); white-space: pre; text-align: right; }
+      #stats[hidden] { display: none; }
+      .popup { position: fixed; right: 14px; bottom: 62px; z-index: 3; width: min(300px, calc(100vw - 28px)); padding: 6px 16px 14px;
+        background: rgba(14, 19, 32, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px;
+        backdrop-filter: blur(10px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); transform-origin: bottom right; animation: pop 0.14s ease-out; }
+      .popup[hidden] { display: none; }
+      @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+      .popup section + section { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+      .popup h2 { margin: 12px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+      .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 8px 0; cursor: pointer; }
+      .setting .name { font-size: 13px; }
+      .setting output { font: 12px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; color: var(--fg); min-width: 4ch; text-align: right; }
+      .setting input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+      .toggle input { -webkit-appearance: none; appearance: none; position: relative; width: 34px; height: 20px; margin: 0; border-radius: 10px;
+        background: rgba(255, 255, 255, 0.18); cursor: pointer; transition: background 0.15s; }
+      .toggle input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
+        background: #fff; transition: transform 0.15s; }
+      .toggle input:checked { background: var(--accent); }
+      .toggle input:checked::after { transform: translateX(14px); }
+      .setting input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .segmented { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); }
+      .segmented.two { grid-template-columns: repeat(2, 1fr); }
+      .segmented label { position: relative; cursor: pointer; }
+      .segmented input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+      .segmented span { display: block; padding: 4px 0; border-radius: 5px; text-align: center; font-size: 12px; color: var(--muted); transition: background 0.15s, color 0.15s; }
+      .segmented label:hover span { color: var(--fg); }
+      .segmented input:checked + span { background: var(--accent); color: #04121f; font-weight: 600; }
+      .segmented input:focus-visible + span { outline: 2px solid #fff; outline-offset: -2px; }
+      .field { display: grid; gap: 5px; padding: 7px 0; }
+      .field .name { font-size: 13px; }
+      .field input[type="text"] { width: 100%; padding: 6px 9px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(0, 0, 0, 0.35); color: var(--fg); font: inherit; font-size: 13px; }
+      .field input[type="text"]:focus { outline: none; border-color: var(--accent); }
+      .field input[type="text"]::placeholder { color: rgba(154, 164, 184, 0.6); }
+      .jacket { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; padding: 8px 0 4px; }
+      #editJacketPreview { width: 76px; height: 76px; border-radius: 6px; object-fit: cover; background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1); transition: outline-color 0.15s; outline: 2px dashed transparent; outline-offset: 2px; }
+      .jacket.dragging #editJacketPreview { outline-color: var(--accent); }
+      .jacket .actions { display: grid; gap: 6px; justify-items: start; }
+      .jacket .hint { font-size: 11px; color: var(--muted); }
+      .small-btn { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+      .small-btn:disabled { opacity: 0.4; cursor: default; border-color: #2e3850; }
+      label.small-btn { position: relative; background: #1b2233; border: 1px solid #2e3850; cursor: pointer; }
+      label.small-btn:hover { border-color: var(--accent); }
+      label.small-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+      #editJacketFile { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      #editError { color: #ff8080; font-size: 12px; min-height: 0; }
+      .popup .footer { display: flex; justify-content: flex-end; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+      #overlay { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); cursor: pointer; text-align: center; padding: 16px; }
+      #overlay.hidden { display: none; }
+      #overlay .msg { font-size: 20px; font-weight: 600; }
+      #overlay .sub { color: var(--muted); margin-top: 6px; }
+      #overlay.error { cursor: default; }
+      #overlay.error .msg { color: #ff8080; }
+      #overlay.error .sub { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; max-width: 900px; text-align: left; }
+      #importer { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.72); z-index: 10; }
+      #importer.hidden { display: none; }
+      #importer .card { width: min(520px, 100%); background: #0e1320; border: 1px solid #2e3850; border-radius: 12px; padding: 24px; display: grid; gap: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+      #importer h1 { margin: 0; font-size: 20px; }
+      #importer p { margin: 0; color: var(--muted); }
+      #dropzone { display: grid; place-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed #34405c; border-radius: 10px; text-align: center; transition: border-color 0.15s, background 0.15s; }
+      #importer.dragging #dropzone { border-color: var(--accent); background: rgba(90, 176, 255, 0.08); }
+      #dropzone label { background: var(--accent); color: #04121f; font-weight: 600; border-radius: 6px; padding: 8px 16px; cursor: pointer; }
+      #dropzone label:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
+      #importFile { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      #importer .row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+      #importStatus { color: var(--muted); min-height: 1.4em; }
+      #importError { color: #ff8080; min-height: 1.4em; white-space: pre-wrap; }
+      #importStatus:empty, #importError:empty { display: none; }
+      #importer code { font: 12px ui-monospace, monospace; color: var(--fg); }
+      #importer .step { display: grid; gap: 14px; }
+      #importer .step[hidden] { display: none; }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+      button.primary:hover { filter: brightness(1.1); }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .setup-info { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: start; }
+      .jacket-drop { display: grid; gap: 8px; justify-items: center; }
+      #setupJacketPreview { width: 132px; height: 132px; border-radius: 8px; object-fit: cover; background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1); outline: 2px dashed transparent; outline-offset: 3px; transition: outline-color 0.15s; }
+      .jacket-drop.dragging #setupJacketPreview { outline-color: var(--accent); }
+      #setupJacketFile { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      .setup-fields { display: grid; gap: 2px; }
+      #setupTierRow[hidden] { display: none; }
+      .tiers { display: flex; flex-wrap: wrap; gap: 8px; }
+      .tiers label { position: relative; cursor: pointer; }
+      .tiers input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+      .tiers span { display: block; min-width: 64px; padding: 6px 12px; border-radius: 6px; text-align: center; font-weight: 600; font-size: 13px;
+        color: var(--tier); border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.3); transition: background 0.15s, border-color 0.15s; }
+      .tiers label:hover span { border-color: var(--tier); }
+      .tiers input:checked + span { border-color: var(--tier); background: color-mix(in srgb, var(--tier) 22%, transparent); }
+      .tiers input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+      @media (max-width: 480px) { .setup-info { grid-template-columns: 1fr; justify-items: center; } .setup-fields { width: 100%; } }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="bottom">
+      <button id="play" class="icon-btn" type="button" aria-label="Play" disabled>
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10.4-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+      </button>
+      <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Song position" disabled />
+      <span id="time">0:00.0 / 0:00.0</span>
+      <button id="edit" class="icon-btn" type="button" aria-label="Edit song info" title="Edit song info" aria-haspopup="dialog" aria-expanded="false" aria-controls="editPanel" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.46V20.5a.5.5 0 0 0 .5.5h3.04a.5.5 0 0 0 .35-.15L17.81 9.94l-3.75-3.75L3.15 17.1a.5.5 0 0 0-.15.36zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+      </button>
+      <button id="settings" class="icon-btn" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.5 7.5 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.55-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.39 1.04.7 1.62.94l.36 2.54c.05.24.26.42.5.42h3.84c.24 0 .45-.18.5-.42l.36-2.54c.58-.24 1.12-.55 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+    </div>
+    <div id="stats" aria-live="off" hidden></div>
+    <div id="editPanel" class="popup" role="dialog" aria-label="Edit song info" hidden>
+      <section>
+        <h2>Song info</h2>
+        <label class="field">
+          <span class="name">Song name</span>
+          <input id="editTitle" type="text" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span class="name">Artist</span>
+          <input id="editArtist" type="text" autocomplete="off" spellcheck="false" />
+        </label>
+      </section>
+      <section>
+        <h2>Jacket illustration</h2>
+        <div class="jacket" id="editJacket">
+          <img id="editJacketPreview" alt="Current jacket" />
+          <div class="actions">
+            <label class="small-btn">Choose image…<input id="editJacketFile" type="file" accept="image/*" /></label>
+            <span class="hint">or drop an image on the preview</span>
+            <div id="editError" role="alert"></div>
+          </div>
+        </div>
+      </section>
+      <div class="footer">
+        <button id="editReset" class="small-btn" type="button">Reset to original</button>
+      </div>
+    </div>
+    <div id="settingsPanel" class="popup" role="dialog" aria-label="Settings" hidden>
+      <section>
+        <h2>Gameplay</h2>
+        <label class="setting" for="setSpeed">
+          <span class="name">Scroll speed</span>
+          <output id="setSpeedValue" for="setSpeed">6.0x</output>
+          <input id="setSpeed" type="range" min="1" max="15" step="0.5" value="6" />
+        </label>
+        <div class="setting" role="radiogroup" aria-labelledby="setArrowSizeName">
+          <span class="name" id="setArrowSizeName">Note arrow size</span>
+          <div class="segmented" id="setArrowSize">
+            <label><input type="radio" name="arrowSize" value="small" /><span>Small</span></label>
+            <label><input type="radio" name="arrowSize" value="normal" checked /><span>Normal</span></label>
+            <label><input type="radio" name="arrowSize" value="large" /><span>Large</span></label>
+          </div>
+        </div>
+        <div class="setting" role="radiogroup" aria-labelledby="setArrowOpacityName">
+          <span class="name" id="setArrowOpacityName">Note arrow opacity</span>
+          <div class="segmented two" id="setArrowOpacity">
+            <label><input type="radio" name="arrowOpacity" value="faint" /><span>Faint</span></label>
+            <label><input type="radio" name="arrowOpacity" value="normal" checked /><span>Normal</span></label>
+          </div>
+        </div>
+        <label class="setting toggle" for="setEffects">
+          <span class="name">Hit / slash particles</span>
+          <input id="setEffects" type="checkbox" role="switch" checked />
+        </label>
+      </section>
+      <section>
+        <h2>Audio</h2>
+        <label class="setting" for="setHitsounds">
+          <span class="name">Hitsounds</span>
+          <output id="setHitsoundsValue" for="setHitsounds">50%</output>
+          <input id="setHitsounds" type="range" min="0" max="100" step="1" value="50" />
+        </label>
+      </section>
+      <section>
+        <h2>Advanced</h2>
+        <label class="setting toggle" for="setStats">
+          <span class="name">Show advanced info</span>
+          <input id="setStats" type="checkbox" role="switch" />
+        </label>
+      </section>
+    </div>
+    <div id="overlay"><div><div class="msg">Loading…</div><div class="sub"></div></div></div>
+    <div id="importer" class="hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <div class="card">
+        <div id="importPick" class="step">
+        <h1 id="importTitle">Import a chart</h1>
+        <p>Select a <code>ZIP</code> file to import. DR3FV bundles (with <code>info.txt</code>) and DR3Editor bundles (with <code>manifest.json</code>) are supported.</p>
+        <div id="dropzone">
+          <label>Select file<input id="importFile" type="file" accept=".zip,application/zip" /></label>
+          <span>(or drag and drop it here)</span>
+        </div>
+        </div>
+        <div id="importSetup" class="step" hidden>
+          <h1>Chart setup</h1>
+          <div class="setup-info">
+            <div class="jacket-drop" id="setupJacket">
+              <img id="setupJacketPreview" alt="Jacket illustration" />
+              <label class="small-btn">Change…<input id="setupJacketFile" type="file" accept="image/*" /></label>
+            </div>
+            <div class="setup-fields">
+              <label class="field">
+                <span class="name">Song name</span>
+                <input id="setupTitle" type="text" autocomplete="off" spellcheck="false" />
+              </label>
+              <label class="field">
+                <span class="name">Song artist</span>
+                <input id="setupArtist" type="text" autocomplete="off" spellcheck="false" />
+              </label>
+            </div>
+          </div>
+          <div id="setupTierRow" class="field" role="radiogroup" aria-labelledby="setupTierName">
+            <span class="name" id="setupTierName">Difficulty</span>
+            <div id="setupTiers" class="tiers"></div>
+          </div>
+        </div>
+        <div id="importStatus" role="status"></div>
+        <div id="importError" role="alert"></div>
+        <div class="row">
+          <button id="importClose" type="button" hidden>Cancel</button>
+          <button id="setupBack" type="button" hidden>Back</button>
+          <button id="setupStart" class="primary" type="button" hidden>Start</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "dr3fp-web-viewer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Browser prototype of DR3FP's game-scene 3D view (Three.js). Separate from the Unity project.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "export-assets": "node tools/export-assets.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.0",
+    "yaml": "2.8.1"
+  }
+}

@@ -1,0 +1,2655 @@
+{
+ "CanvasPause": {
+  "name": "CanvasPause",
+  "active": true,
+  "anchorMin": {
+   "x": 0,
+   "y": 0
+  },
+  "anchorMax": {
+   "x": 0,
+   "y": 0
+  },
+  "anchoredPosition": {
+   "x": 11.23,
+   "y": 6.5
+  },
+  "sizeDelta": {
+   "x": 1,
+   "y": 1
+  },
+  "pivot": {
+   "x": 0.5,
+   "y": 0.5
+  },
+  "localPosition": {
+   "x": 0,
+   "y": 0,
+   "z": 16
+  },
+  "rotation": {
+   "x": -0.12823807,
+   "y": 0.381544,
+   "z": 0.144384,
+   "w": 0.9039538
+  },
+  "scale": {
+   "x": 0.02,
+   "y": 0.02,
+   "z": 1
+  },
+  "children": [
+   {
+    "name": "ButtonPause",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": -29.9,
+     "y": 5
+    },
+    "sizeDelta": {
+     "x": 200,
+     "y": 175
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": -0.59
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 3.7252903e-9,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "image": {
+     "enabled": true,
+     "sprite": "Sprites/Select/BackButton.png",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "type": 1
+    },
+    "children": [
+     {
+      "name": "Image",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": 0
+      },
+      "sizeDelta": {
+       "x": 125,
+       "y": 125
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "image": {
+       "enabled": true,
+       "sprite": "Sprites/Select/SliderButton.png",
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "type": 0
+      },
+      "children": []
+     }
+    ]
+   }
+  ]
+ },
+ "CanvasSongData": {
+  "name": "CanvasSongData",
+  "active": true,
+  "anchorMin": {
+   "x": 0,
+   "y": 0
+  },
+  "anchorMax": {
+   "x": 0,
+   "y": 0
+  },
+  "anchoredPosition": {
+   "x": -10,
+   "y": 6.5
+  },
+  "sizeDelta": {
+   "x": 1,
+   "y": 1
+  },
+  "pivot": {
+   "x": 0.5,
+   "y": 0.5
+  },
+  "localPosition": {
+   "x": 0,
+   "y": 0,
+   "z": 15
+  },
+  "rotation": {
+   "x": -0.17044616,
+   "y": -0.35186931,
+   "z": -0.16161646,
+   "w": 0.90609944
+  },
+  "scale": {
+   "x": 0.02,
+   "y": 0.02,
+   "z": 1
+  },
+  "children": [
+   {
+    "name": "ImageBackground",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 0,
+     "y": 0
+    },
+    "sizeDelta": {
+     "x": 500,
+     "y": 200
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "image": {
+     "enabled": true,
+     "sprite": "Sprites/Select/BackButton.png",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "type": 1
+    },
+    "children": []
+   },
+   {
+    "name": "ImageSongBack",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": -150,
+     "y": 20.000027
+    },
+    "sizeDelta": {
+     "x": 100,
+     "y": 100
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": -4.7683716e-7
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 3.7252903e-9,
+     "w": 1
+    },
+    "scale": {
+     "x": 2,
+     "y": 2,
+     "z": 1
+    },
+    "image": {
+     "enabled": true,
+     "sprite": "Sprites/Select/CheckBox.png",
+     "color": [
+      1,
+      1,
+      1,
+      0.09803922
+     ],
+     "type": 0
+    },
+    "children": []
+   },
+   {
+    "name": "ImageSongImage",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": -150,
+     "y": 20
+    },
+    "sizeDelta": {
+     "x": 100,
+     "y": 100
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "image": {
+     "enabled": true,
+     "sprite": null,
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "type": 0
+    },
+    "children": []
+   },
+   {
+    "name": "TextSongArtist",
+    "active": true,
+    "anchorMin": {
+     "x": 0,
+     "y": 1
+    },
+    "anchorMax": {
+     "x": 0,
+     "y": 1
+    },
+    "anchoredPosition": {
+     "x": -74.5,
+     "y": 9.5
+    },
+    "sizeDelta": {
+     "x": 320,
+     "y": 35
+    },
+    "pivot": {
+     "x": 0,
+     "y": 1
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 1.1920929e-7
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 3.7252903e-9,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "Song Artist",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "font": "Arial",
+     "size": 30,
+     "style": 0,
+     "align": 3,
+     "bestFit": true,
+     "minSize": 3,
+     "maxSize": 30,
+     "wrap": true,
+     "lineSpacing": 1
+    },
+    "children": []
+   },
+   {
+    "name": "TextSongTitle",
+    "active": true,
+    "anchorMin": {
+     "x": 0,
+     "y": 0
+    },
+    "anchorMax": {
+     "x": 0,
+     "y": 0
+    },
+    "anchoredPosition": {
+     "x": -74.5,
+     "y": 20.5
+    },
+    "sizeDelta": {
+     "x": 320,
+     "y": 41.88
+    },
+    "pivot": {
+     "x": 0,
+     "y": 0
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": -7.1525574e-7
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 3.7252903e-9,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "Song Title",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "font": "Arial",
+     "size": 36,
+     "style": 0,
+     "align": 3,
+     "bestFit": true,
+     "minSize": 3,
+     "maxSize": 36,
+     "wrap": true,
+     "lineSpacing": 1
+    },
+    "children": []
+   },
+   {
+    "name": "ImageSongHardBack",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": -150,
+     "y": -62.5
+    },
+    "sizeDelta": {
+     "x": 110,
+     "y": 35
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 3.7252903e-9,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "image": {
+     "enabled": true,
+     "sprite": null,
+     "color": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "type": 0
+    },
+    "children": [
+     {
+      "name": "TextSongHard",
+      "active": true,
+      "anchorMin": {
+       "x": 0,
+       "y": 0
+      },
+      "anchorMax": {
+       "x": 1,
+       "y": 1
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": 0
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 0
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "Tier 26",
+       "color": [
+        0.1,
+        0.1,
+        0.1,
+        1
+       ],
+       "font": "Arial",
+       "size": 30,
+       "style": 0,
+       "align": 4,
+       "bestFit": true,
+       "minSize": 3,
+       "maxSize": 30,
+       "wrap": true,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Shadow",
+        "enabled": true,
+        "color": [
+         0.49803922,
+         0.49803922,
+         0.49803922,
+         0.49803922
+        ],
+        "dist": {
+         "x": 1,
+         "y": -1
+        }
+       },
+       {
+        "type": "Outline",
+        "enabled": false,
+        "color": [
+         1,
+         1,
+         1,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": -1
+        }
+       }
+      ],
+      "children": []
+     }
+    ]
+   },
+   {
+    "name": "SliderMusicTime",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 75,
+     "y": -60
+    },
+    "sizeDelta": {
+     "x": 300,
+     "y": 20
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "children": [
+     {
+      "name": "Background",
+      "active": true,
+      "anchorMin": {
+       "x": 0,
+       "y": 0.25
+      },
+      "anchorMax": {
+       "x": 1,
+       "y": 0.75
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": 0
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 0
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "image": {
+       "enabled": true,
+       "sprite": "Sprites/Select/SliderGaugeOut.png",
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "type": 1
+      },
+      "children": []
+     },
+     {
+      "name": "Fill Area",
+      "active": true,
+      "anchorMin": {
+       "x": 0,
+       "y": 0.25
+      },
+      "anchorMax": {
+       "x": 1,
+       "y": 0.75
+      },
+      "anchoredPosition": {
+       "x": -5,
+       "y": 0
+      },
+      "sizeDelta": {
+       "x": -20,
+       "y": 0
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "children": [
+       {
+        "name": "Fill",
+        "active": true,
+        "anchorMin": {
+         "x": 0,
+         "y": 0
+        },
+        "anchorMax": {
+         "x": 0,
+         "y": 0
+        },
+        "anchoredPosition": {
+         "x": 0,
+         "y": 0
+        },
+        "sizeDelta": {
+         "x": 10,
+         "y": 0
+        },
+        "pivot": {
+         "x": 0.5,
+         "y": 0.5
+        },
+        "localPosition": {
+         "x": 0,
+         "y": 0,
+         "z": 0
+        },
+        "rotation": {
+         "x": 0,
+         "y": 0,
+         "z": 0,
+         "w": 1
+        },
+        "scale": {
+         "x": 1,
+         "y": 1,
+         "z": 1
+        },
+        "image": {
+         "enabled": true,
+         "sprite": "Sprites/Select/SliderGaugeIn.png",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "type": 0
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "name": "Handle Slide Area",
+      "active": true,
+      "anchorMin": {
+       "x": 0,
+       "y": 0
+      },
+      "anchorMax": {
+       "x": 1,
+       "y": 1
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": 0
+      },
+      "sizeDelta": {
+       "x": -20,
+       "y": 0
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "children": [
+       {
+        "name": "Handle",
+        "active": true,
+        "anchorMin": {
+         "x": 0,
+         "y": 0
+        },
+        "anchorMax": {
+         "x": 0,
+         "y": 0
+        },
+        "anchoredPosition": {
+         "x": 12,
+         "y": 0
+        },
+        "sizeDelta": {
+         "x": 40,
+         "y": 20
+        },
+        "pivot": {
+         "x": 0.5,
+         "y": 0.5
+        },
+        "localPosition": {
+         "x": 0,
+         "y": 0,
+         "z": 0
+        },
+        "rotation": {
+         "x": 0,
+         "y": 0,
+         "z": 0,
+         "w": 1
+        },
+        "scale": {
+         "x": 1,
+         "y": 1,
+         "z": 1
+        },
+        "image": {
+         "enabled": true,
+         "sprite": "Sprites/Game/progress.png",
+         "color": [
+          1,
+          1,
+          1,
+          1
+         ],
+         "type": 0
+        },
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "CanvasProgramInfo": {
+  "name": "CanvasProgramInfo",
+  "active": true,
+  "anchorMin": {
+   "x": 0,
+   "y": 0
+  },
+  "anchorMax": {
+   "x": 0,
+   "y": 0
+  },
+  "anchoredPosition": {
+   "x": -13.5,
+   "y": 1.15
+  },
+  "sizeDelta": {
+   "x": 420,
+   "y": 205
+  },
+  "pivot": {
+   "x": 0.5,
+   "y": 0.5
+  },
+  "localPosition": {
+   "x": 0,
+   "y": 0,
+   "z": 16
+  },
+  "rotation": {
+   "x": 0.05881183,
+   "y": -0.40285763,
+   "z": -0.07870651,
+   "w": 0.9099737
+  },
+  "scale": {
+   "x": 0.02,
+   "y": 0.02,
+   "z": 1
+  },
+  "children": [
+   {
+    "name": "ImageBackground",
+    "active": true,
+    "anchorMin": {
+     "x": 0,
+     "y": 0
+    },
+    "anchorMax": {
+     "x": 1,
+     "y": 1
+    },
+    "anchoredPosition": {
+     "x": 0,
+     "y": 0
+    },
+    "sizeDelta": {
+     "x": 0,
+     "y": 0
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": -2.7939675e-9,
+     "w": 1
+    },
+    "scale": {
+     "x": 1.0000002,
+     "y": 1,
+     "z": 1.0000001
+    },
+    "image": {
+     "enabled": true,
+     "sprite": "Sprites/Select/BackButton.png",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "type": 1
+    },
+    "children": []
+   },
+   {
+    "name": "Title",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 0,
+     "y": 40
+    },
+    "sizeDelta": {
+     "x": 160,
+     "y": 30
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "DR3 FANMADE",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "font": "Arial",
+     "size": 45,
+     "style": 0,
+     "align": 4,
+     "bestFit": false,
+     "minSize": 1,
+     "maxSize": 139,
+     "wrap": false,
+     "lineSpacing": 1
+    },
+    "children": []
+   },
+   {
+    "name": "Author",
+    "active": true,
+    "anchorMin": {
+     "x": 0,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 1,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 0,
+     "y": -42
+    },
+    "sizeDelta": {
+     "x": 0,
+     "y": 30
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "Not related to SORAGAME nor DanceRail3 official.",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "font": "Arial",
+     "size": 25,
+     "style": 0,
+     "align": 4,
+     "bestFit": false,
+     "minSize": 2,
+     "maxSize": 40,
+     "wrap": true,
+     "lineSpacing": 1
+    },
+    "children": []
+   }
+  ]
+ },
+ "CanvasCombo": {
+  "name": "CanvasCombo",
+  "active": true,
+  "anchorMin": {
+   "x": 0,
+   "y": 0
+  },
+  "anchorMax": {
+   "x": 0,
+   "y": 0
+  },
+  "anchoredPosition": {
+   "x": 0,
+   "y": 5
+  },
+  "sizeDelta": {
+   "x": 1,
+   "y": 1
+  },
+  "pivot": {
+   "x": 0.5,
+   "y": 0.5
+  },
+  "localPosition": {
+   "x": 0,
+   "y": 0,
+   "z": 80
+  },
+  "rotation": {
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "w": 1
+  },
+  "scale": {
+   "x": 0.02,
+   "y": 0.02,
+   "z": 1
+  },
+  "children": [
+   {
+    "name": "TextCombo",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 0,
+     "y": 150
+    },
+    "sizeDelta": {
+     "x": 160,
+     "y": 30
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "COMBO",
+     "color": [
+      1,
+      1,
+      1,
+      0
+     ],
+     "font": "Arial",
+     "size": 60,
+     "style": 1,
+     "align": 4,
+     "bestFit": false,
+     "minSize": 3,
+     "maxSize": 60,
+     "wrap": false,
+     "lineSpacing": 3
+    },
+    "children": []
+   },
+   {
+    "name": "TextComboRed",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": -2,
+     "y": -2
+    },
+    "sizeDelta": {
+     "x": 160,
+     "y": 30
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "114514",
+     "color": [
+      1,
+      0,
+      0,
+      0
+     ],
+     "font": "Arial",
+     "size": 200,
+     "style": 0,
+     "align": 4,
+     "bestFit": false,
+     "minSize": 3,
+     "maxSize": 300,
+     "wrap": false,
+     "lineSpacing": 1
+    },
+    "children": []
+   },
+   {
+    "name": "TextComboBlue",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 2,
+     "y": 2
+    },
+    "sizeDelta": {
+     "x": 160,
+     "y": 30
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "114514",
+     "color": [
+      0,
+      1,
+      1,
+      0
+     ],
+     "font": "Arial",
+     "size": 200,
+     "style": 0,
+     "align": 4,
+     "bestFit": false,
+     "minSize": 3,
+     "maxSize": 300,
+     "wrap": false,
+     "lineSpacing": 1
+    },
+    "children": []
+   },
+   {
+    "name": "TextComboWhite",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 0,
+     "y": 9.536743e-7
+    },
+    "sizeDelta": {
+     "x": 160,
+     "y": 30
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "text": {
+     "enabled": true,
+     "text": "114514",
+     "color": [
+      1,
+      1,
+      1,
+      0
+     ],
+     "font": "Arial",
+     "size": 200,
+     "style": 0,
+     "align": 4,
+     "bestFit": false,
+     "minSize": 3,
+     "maxSize": 300,
+     "wrap": false,
+     "lineSpacing": 1
+    },
+    "children": []
+   }
+  ]
+ },
+ "CanvasScoreData": {
+  "name": "CanvasScoreData",
+  "active": true,
+  "anchorMin": {
+   "x": 0,
+   "y": 0
+  },
+  "anchorMax": {
+   "x": 0,
+   "y": 0
+  },
+  "anchoredPosition": {
+   "x": 12,
+   "y": 1.5
+  },
+  "sizeDelta": {
+   "x": 1,
+   "y": 1
+  },
+  "pivot": {
+   "x": 0.5,
+   "y": 0.5
+  },
+  "localPosition": {
+   "x": 0,
+   "y": 0,
+   "z": 15
+  },
+  "rotation": {
+   "x": 0.032649126,
+   "y": 0.37318105,
+   "z": 0.08080944,
+   "w": 0.9236557
+  },
+  "scale": {
+   "x": 0.02,
+   "y": 0.02,
+   "z": 1
+  },
+  "children": [
+   {
+    "name": "Image",
+    "active": true,
+    "anchorMin": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchorMax": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "anchoredPosition": {
+     "x": 0,
+     "y": 0
+    },
+    "sizeDelta": {
+     "x": 300,
+     "y": 200
+    },
+    "pivot": {
+     "x": 0.5,
+     "y": 0.5
+    },
+    "localPosition": {
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "rotation": {
+     "x": 0,
+     "y": 0,
+     "z": 0,
+     "w": 1
+    },
+    "scale": {
+     "x": 1,
+     "y": 1,
+     "z": 1
+    },
+    "image": {
+     "enabled": true,
+     "sprite": "Sprites/Select/BackButton.png",
+     "color": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "type": 1
+    },
+    "children": [
+     {
+      "name": "ImageCenterLine",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": 27.5
+      },
+      "sizeDelta": {
+       "x": 280,
+       "y": 5
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "image": {
+       "enabled": true,
+       "sprite": null,
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "type": 0
+      },
+      "children": []
+     },
+     {
+      "name": "ImagePerfectBeam",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": 7.5
+      },
+      "sizeDelta": {
+       "x": 280,
+       "y": 25
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "image": {
+       "enabled": true,
+       "sprite": "Sprites/Game/beammask_white.png",
+       "color": [
+        1,
+        1,
+        0,
+        1
+       ],
+       "type": 0
+      },
+      "children": []
+     },
+     {
+      "name": "ImagePerfectBeam2",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": -20
+      },
+      "sizeDelta": {
+       "x": 280,
+       "y": 25
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "image": {
+       "enabled": true,
+       "sprite": "Sprites/Game/beammask_white.png",
+       "color": [
+        1,
+        0.5019608,
+        0,
+        1
+       ],
+       "type": 0
+      },
+      "children": []
+     },
+     {
+      "name": "ImageGoodBeam",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": -47.5
+      },
+      "sizeDelta": {
+       "x": 280,
+       "y": 25
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "image": {
+       "enabled": true,
+       "sprite": "Sprites/Game/beammask_white.png",
+       "color": [
+        0,
+        1,
+        0,
+        1
+       ],
+       "type": 0
+      },
+      "children": []
+     },
+     {
+      "name": "ImageMissBeam",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 0,
+       "y": -75
+      },
+      "sizeDelta": {
+       "x": 280,
+       "y": 25
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "image": {
+       "enabled": true,
+       "sprite": "Sprites/Game/beammask_white.png",
+       "color": [
+        1,
+        0,
+        0,
+        1
+       ],
+       "type": 0
+      },
+      "children": []
+     },
+     {
+      "name": "TextScore",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": -139.99998,
+       "y": 75
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "SCORE",
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 3,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextMaxCombo",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": -140,
+       "y": 47.5
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 0,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "MaxCombo",
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 3,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextPerfect",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": -140,
+       "y": 7.5
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "PERFECT-J",
+       "color": [
+        1,
+        0.9411765,
+        0.19607843,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 3,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextPerfect2",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": -140.00002,
+       "y": -20
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "PERFECT",
+       "color": [
+        1,
+        0.5019608,
+        0.19607843,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 3,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextGood",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": -139.99998,
+       "y": -47.5
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "GOOD",
+       "color": [
+        0.5882353,
+        1,
+        0.392,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 3,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextMiss",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": -139.99998,
+       "y": -75
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "MISS",
+       "color": [
+        1,
+        0.39215687,
+        0.39215687,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 3,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextScoreNumber",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 140,
+       "y": 75
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "0",
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 5,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextMaxComboNumber",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 140,
+       "y": 47.5
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "0",
+       "color": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 5,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextPerfectNunber",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 140,
+       "y": 7.5
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "0",
+       "color": [
+        1,
+        0.9411765,
+        0.19607843,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 5,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextPerfectNunber2",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 140,
+       "y": -20
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "0",
+       "color": [
+        1,
+        0.5019608,
+        0.19607843,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 5,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextGoodNumber",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 140,
+       "y": -47.5
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "0",
+       "color": [
+        0.5882353,
+        1,
+        0.39215687,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 5,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     },
+     {
+      "name": "TextMissNumber",
+      "active": true,
+      "anchorMin": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchorMax": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "anchoredPosition": {
+       "x": 140,
+       "y": -75
+      },
+      "sizeDelta": {
+       "x": 0,
+       "y": 30
+      },
+      "pivot": {
+       "x": 0.5,
+       "y": 0.5
+      },
+      "localPosition": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "rotation": {
+       "x": 0,
+       "y": 0,
+       "z": 3.7252903e-9,
+       "w": 1
+      },
+      "scale": {
+       "x": 1,
+       "y": 0.9999999,
+       "z": 1
+      },
+      "text": {
+       "enabled": true,
+       "text": "0",
+       "color": [
+        1,
+        0.39215687,
+        0.39215687,
+        1
+       ],
+       "font": "Arial",
+       "size": 24,
+       "style": 0,
+       "align": 5,
+       "bestFit": false,
+       "minSize": 2,
+       "maxSize": 40,
+       "wrap": false,
+       "lineSpacing": 1
+      },
+      "effects": [
+       {
+        "type": "Outline",
+        "enabled": true,
+        "color": [
+         0,
+         0,
+         0,
+         0.5
+        ],
+        "dist": {
+         "x": 1,
+         "y": 1
+        }
+       }
+      ],
+      "children": []
+     }
+    ]
+   }
+  ]
+ }
+}

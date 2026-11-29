@@ -1,0 +1,1118 @@
+{
+  "notes": {
+    "0": {
+      "file": "notes/note.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "1": {
+      "file": "notes/note1.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "2": {
+      "file": "notes/note2.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "3": {
+      "file": "notes/note3.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "4": {
+      "file": "notes/note4.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "5": {
+      "file": "notes/note5.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "6": {
+      "file": "notes/note6.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "7": {
+      "file": "notes/note7.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "8": {
+      "file": "notes/note8.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "9": {
+      "file": "notes/note9.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "10": {
+      "file": "notes/note10.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "11": {
+      "file": "notes/note11.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "12": {
+      "file": "notes/note12.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "13": {
+      "file": "notes/note13.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "14": {
+      "file": "notes/note14.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "15": {
+      "file": "notes/note15.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "16": {
+      "file": "notes/note16.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "17": {
+      "file": "notes/note17.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "18": {
+      "file": "notes/note18.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "19": {
+      "file": "notes/note19.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "20": {
+      "file": "notes/note20.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "21": {
+      "file": "notes/note21.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "22": {
+      "file": "notes/note22.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "23": {
+      "file": "notes/note23.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "24": {
+      "file": "notes/note24.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "25": {
+      "file": "notes/note25.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "26": {
+      "file": "notes/note26.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "27": {
+      "file": "notes/note27.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        49,
+        0,
+        49,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "arrors": {
+    "1": {
+      "file": "arrors/arror01.png",
+      "width": 50,
+      "height": 50,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "2": {
+      "file": "arrors/arror02.png",
+      "width": 50,
+      "height": 50,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "3": {
+      "file": "arrors/arror13.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "4": {
+      "file": "arrors/arror14.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "5": {
+      "file": "arrors/arror15.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "6": {
+      "file": "arrors/arror16.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "7": {
+      "file": "arrors/arror09.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "8": {
+      "file": "arrors/arror25.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "9": {
+      "file": "arrors/arror26.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "10": {
+      "file": "arrors/arror27.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "tails": [
+    {
+      "file": "tails/longnote04.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "tails/longnote07.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "tails/longnote18.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "tails/longnote20.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "tails/longnote22.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "file": "tails/longnote24.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  ],
+  "world": {
+    "background": {
+      "file": "world/background.png",
+      "width": 512,
+      "height": 1024,
+      "ppu": 200,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "hanteiline": {
+      "file": "world/hanteiline.png",
+      "width": 200,
+      "height": 200,
+      "ppu": 100,
+      "border": [
+        2,
+        103,
+        2,
+        90
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "beam": {
+      "file": "world/beam.png",
+      "width": 100,
+      "height": 1000,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "hpbar": {
+      "file": "world/hpbar.png",
+      "width": 200,
+      "height": 360,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "spectrum": {
+      "file": "world/spectrum.png",
+      "width": 100,
+      "height": 100,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0
+      ]
+    },
+    "nebula": {
+      "file": "world/nebula.png",
+      "width": 4096,
+      "height": 4096,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "white": {
+      "file": "world/white.png",
+      "width": 4096,
+      "height": 4096,
+      "ppu": 2048,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ui": {
+    "Sprites/Select/BackButton.png": {
+      "file": "ui/BackButton.png",
+      "width": 400,
+      "height": 200,
+      "ppu": 100,
+      "border": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "Sprites/Select/SliderButton.png": {
+      "file": "ui/SliderButton.png",
+      "width": 64,
+      "height": 64,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "Sprites/Select/CheckBox.png": {
+      "file": "ui/CheckBox.png",
+      "width": 50,
+      "height": 50,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "Sprites/Select/SliderGaugeOut.png": {
+      "file": "ui/SliderGaugeOut.png",
+      "width": 50,
+      "height": 50,
+      "ppu": 100,
+      "border": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "Sprites/Select/SliderGaugeIn.png": {
+      "file": "ui/SliderGaugeIn.png",
+      "width": 50,
+      "height": 50,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "Sprites/Game/progress.png": {
+      "file": "ui/progress.png",
+      "width": 50,
+      "height": 50,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    "Sprites/Game/beammask_white.png": {
+      "file": "ui/beammask_white.png",
+      "width": 200,
+      "height": 50,
+      "ppu": 100,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "effects": {
+    "byKind": [
+      "hit-yellow-1",
+      "hit-yellow-1",
+      "hit-yellow-1",
+      "hit-yellow-1",
+      "hit-yellow-1",
+      "hit-blue-1",
+      "hit-blue-2",
+      "hit-blue-3",
+      "hit-white-4",
+      "hit-line-h",
+      "hit-white-2",
+      "hit-yellow-1",
+      "hit-white-4",
+      "hit-line-h",
+      "hit-line-h",
+      "hit-line-v",
+      "hit-line-v",
+      "hit-white-2",
+      "hit-white-2",
+      "hit-white-2",
+      "hit-white-2",
+      "hit-white-2",
+      "hit-white-2",
+      "hit-white-2",
+      "hit-white-2",
+      "hit-yellow-1",
+      "hit-yellow-1",
+      "hit-yellow-1"
+    ],
+    "prefabs": {
+      "hit-yellow-1": "effects/hit-yellow-1.json",
+      "hit-blue-1": "effects/hit-blue-1.json",
+      "hit-blue-2": "effects/hit-blue-2.json",
+      "hit-blue-3": "effects/hit-blue-3.json",
+      "hit-white-4": "effects/hit-white-4.json",
+      "hit-line-h": "effects/hit-line-h.json",
+      "hit-white-2": "effects/hit-white-2.json",
+      "hit-line-v": "effects/hit-line-v.json"
+    }
+  },
+  "judge": {
+    "sprites": {
+      "perfectJ": {
+        "file": "judge/perfect.png",
+        "width": 364,
+        "height": 97,
+        "ppu": 100,
+        "border": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "perfect": {
+        "file": "judge/perfect2.png",
+        "width": 352,
+        "height": 85,
+        "ppu": 100,
+        "border": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "good": {
+        "file": "judge/good.png",
+        "width": 223,
+        "height": 97,
+        "ppu": 100,
+        "border": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "miss": {
+        "file": "judge/miss.png",
+        "width": 220,
+        "height": 97,
+        "ppu": 100,
+        "border": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "fast": {
+        "file": "judge/fast.png",
+        "width": 236,
+        "height": 83,
+        "ppu": 100,
+        "border": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      },
+      "slow": {
+        "file": "judge/slow.png",
+        "width": 266,
+        "height": 83,
+        "ppu": 100,
+        "border": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pivot": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    "posY": [
+      [
+        0,
+        0,
+        48.03332,
+        48.03332
+      ],
+      [
+        0.2,
+        3,
+        0,
+        0
+      ]
+    ],
+    "alpha": [
+      [
+        0.2,
+        1,
+        0,
+        0
+      ],
+      [
+        0.3,
+        0,
+        0,
+        0
+      ]
+    ],
+    "bigOffsetY": 1,
+    "lifetime": 0.3,
+    "sortingOrder": 3
+  },
+  "placeholderCover": "ui/placeholder.png",
+  "se": {
+    "hit": "se/hit.wav",
+    "flick": "se/flick.wav"
+  }
+}
