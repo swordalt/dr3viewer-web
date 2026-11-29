@@ -1,7 +1,8 @@
 import { unzipSync, strFromU8 } from 'fflate';
 
-const AUDIO_NAMES = ['base.ogg', 'base.mp3', 'base.wav'];
-const COVER_NAMES = ['base.png', 'base.jpg', 'base.jpeg'];
+// Extensions in order of preference when a bundle holds more than one candidate.
+const AUDIO_EXTS = ['ogg', 'mp3', 'wav', 'opus', 'flac', 'm4a', 'aac', 'webm'];
+const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif'];
 
 export async function loadBundle(url) {
   const res = await fetch(url);
@@ -9,105 +10,153 @@ export async function loadBundle(url) {
   return readBundle(new Uint8Array(await res.arrayBuffer()), url.split('/').pop());
 }
 
+const baseName = (path) => path.split('/').pop();
+const extOf = (path) => {
+  const name = baseName(path);
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+};
+const stem = (path) => {
+  const name = baseName(path);
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(0, dot) : name;
+};
+const nonEmpty = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const toNumber = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Reads a chart bundle (.zip). Nothing inside is required by name:
+ *  - every .txt (other than info.txt) is a chart, named <tier>.txt or <keyword>.<tier>.txt;
+ *  - the audio file is the song, the image file is the illustration;
+ *  - manifest.json and/or info.txt, when present, supply metadata and may name the files to use.
+ * Whatever manifest.json / info.txt settle is taken from them; only the rest is guessed from the files.
+ */
 export function readBundle(bytes, name = 'bundle.zip') {
   const files = unzipSync(bytes);
-  const paths = Object.keys(files).filter((p) => !p.endsWith('/'));
-  const manifestPath = paths.find((p) => p.split('/').pop().toLowerCase() === 'manifest.json');
-  return manifestPath ? readManifestBundle(files, paths, manifestPath, name) : readFolderBundle(files, paths, name);
-}
+  const paths = Object.keys(files).filter((p) => {
+    if (p.endsWith('/')) return false;
+    if (/(^|\/)__MACOSX\//.test(p)) return false; // macOS zip resource forks
+    return !baseName(p).startsWith('.'); // .DS_Store and friends
+  });
+  const zipName = name.replace(/\.zip$/i, '');
 
-function readManifestBundle(files, paths, manifestPath, name) {
-  let m;
-  try {
-    m = JSON.parse(strFromU8(files[manifestPath]));
-  } catch (e) {
-    throw new Error(`${name}: manifest.json is not valid JSON (${e.message})`);
+  const manifestPath = shallowest(paths.filter((p) => baseName(p).toLowerCase() === 'manifest.json'));
+  const infoPath = shallowest(paths.filter((p) => baseName(p).toLowerCase() === 'info.txt'));
+
+  // --- metadata: manifest.json first, info.txt for anything it leaves out ---
+  let m = {};
+  if (manifestPath) {
+    try {
+      m = JSON.parse(strFromU8(files[manifestPath]));
+    } catch (e) {
+      throw new Error(`${name}: manifest.json is not valid JSON (${e.message})`);
+    }
+    if (!m || typeof m !== 'object' || Array.isArray(m)) throw new Error(`${name}: manifest.json is not an object`);
+    if (m.version !== undefined && m.version !== 1) {
+      console.warn(`${name}: manifest version ${m.version} is newer than this viewer knows (1); reading it as version 1`);
+    }
   }
-  if (!m || typeof m !== 'object') throw new Error(`${name}: manifest.json is not an object`);
-  if (m.version !== undefined && m.version !== 1) {
-    console.warn(`${name}: manifest version ${m.version} is newer than this viewer knows (1); reading it as version 1`);
+  let info = {};
+  if (infoPath) {
+    const lines = strFromU8(files[infoPath]).split(/\r?\n/);
+    info = { title: nonEmpty(lines[0]), artist: nonEmpty(lines[1]), bpm: toNumber(parseFloat(lines[2])) };
   }
 
   // Look a manifest path up relative to the manifest's folder, ignoring case and leading "./".
-  const base = manifestPath.includes('/') ? manifestPath.slice(0, manifestPath.lastIndexOf('/') + 1) : '';
+  const base = manifestPath?.includes('/') ? manifestPath.slice(0, manifestPath.lastIndexOf('/') + 1) : '';
   const lower = new Map(paths.map((p) => [p.toLowerCase(), p]));
-  const find = (rel) => {
+  const findPath = (rel, field) => {
     if (typeof rel !== 'string' || !rel) return null;
     const clean = rel.replace(/\\/g, '/').replace(/^\.\//, '');
     const hit = lower.get(`${base}${clean}`.toLowerCase()) ?? lower.get(clean.toLowerCase());
-    return hit ? files[hit] : null;
+    if (!hit) console.warn(`${name}: manifest.json names ${field} "${rel}", which is not in the zip; looking for one instead`);
+    return hit ?? null;
   };
-  const need = (field) => {
-    if (typeof m[field] !== 'string' || !m[field]) throw new Error(`${name}: manifest.json has no "${field}" file`);
-    const data = find(m[field]);
-    if (!data) throw new Error(`${name}: manifest.json names ${field} "${m[field]}", which is not in the zip`);
-    return data;
-  };
-
-  const chartText = strFromU8(need('chart'));
-  const audio = need('audio');
-  let cover = null;
-  if (m.illustration) {
-    const data = find(m.illustration);
-    if (data) cover = new Blob([data]);
-    else console.warn(`${name}: manifest.json names illustration "${m.illustration}", which is not in the zip`);
-  }
   if (Array.isArray(m.files)) {
-    const missing = m.files.filter((f) => !find(f));
+    const missing = m.files.filter((f) => typeof f === 'string' && !lower.has(`${base}${f}`.toLowerCase()) && !lower.has(f.toLowerCase()));
     if (missing.length) console.warn(`${name}: manifest.json lists files that are not in the zip: ${missing.join(', ')}`);
   }
 
-  // The tier is "diff"; fall back to the chart's file name ("18.txt" -> 18), then to unknown (0).
-  const diff = Number(m.diff);
-  const fromName = parseInt(m.chart.split('/').pop(), 10);
-  const tier = Number.isInteger(diff) && diff >= 0 ? diff : Number.isInteger(fromName) ? fromName : 0;
+  // --- charts: the one(s) the manifest names, else every .txt in the zip ---
+  const manifestTier = toNumber(m.diff);
+  let chartPaths = [];
+  if (Array.isArray(m.charts)) {
+    chartPaths = m.charts
+      .map((c) => (typeof c === 'string' ? { path: findPath(c, 'chart') } : c && typeof c === 'object'
+        ? { path: findPath(c.chart ?? c.file ?? c.path, 'chart'), tier: toNumber(c.diff ?? c.tier) }
+        : { path: null }))
+      .filter((c) => c.path);
+  } else if (m.chart) {
+    const path = findPath(m.chart, 'chart');
+    if (path) chartPaths = [{ path, tier: manifestTier }];
+  }
+  if (!chartPaths.length) {
+    chartPaths = paths.filter((p) => extOf(p) === 'txt' && p !== infoPath && baseName(p).toLowerCase() !== 'info.txt')
+      .map((path) => ({ path }));
+  }
+  if (!chartPaths.length) throw new Error(`${name}: no chart (.txt) inside`);
 
-  const keyword = typeof m.keyword === 'string' && m.keyword ? m.keyword : name.replace(/\.zip$/i, '');
+  let nameKeyword = null;
+  const charts = chartPaths.map(({ path, tier }) => {
+    const parsed = parseChartName(path);
+    nameKeyword ??= parsed.keyword;
+    const t = Number.isInteger(tier) && tier >= 0 ? tier : parsed.tier;
+    return { tier: t, file: baseName(path), text: strFromU8(files[path]) };
+  });
+  charts.sort((a, b) => a.tier - b.tier || a.file.localeCompare(b.file));
+  // Each chart gets a unique id; the label only names the file when the tier alone is ambiguous.
+  const tierCount = new Map();
+  for (const c of charts) tierCount.set(c.tier, (tierCount.get(c.tier) ?? 0) + 1);
+  for (const c of charts) {
+    const unique = tierCount.get(c.tier) === 1;
+    c.id = unique ? `${c.tier}` : c.file;
+    c.label = unique && c.tier > 0 ? `Tier ${c.tier}` : `${c.tier > 0 ? `Tier ${c.tier}` : 'Tier ?'} (${c.file})`;
+  }
+
+  // --- audio and illustration: as named, else whatever audio / image file is inside ---
+  const audioPath = (m.audio && findPath(m.audio, 'audio')) || pickFile(paths, AUDIO_EXTS);
+  if (!audioPath) throw new Error(`${name}: no audio file inside (${AUDIO_EXTS.join(' / ')})`);
+  const coverPath = (m.illustration && findPath(m.illustration, 'illustration')) || pickFile(paths, IMAGE_EXTS);
+
+  const keyword = nonEmpty(m.keyword) ?? nameKeyword ?? zipName;
   return {
     keyword,
-    title: typeof m.title === 'string' && m.title.trim() ? m.title.trim() : keyword,
-    artist: typeof m.artist === 'string' ? m.artist.trim() : '',
-    bpm: Number.isFinite(Number(m.bpm)) ? Number(m.bpm) : null,
-    charts: [{ tier, text: chartText }],
-    audio,
-    cover,
+    title: nonEmpty(m.title) ?? info.title ?? keyword,
+    artist: nonEmpty(m.artist) ?? info.artist ?? '',
+    bpm: toNumber(m.bpm) ?? info.bpm ?? null,
+    charts,
+    audio: files[audioPath],
+    cover: coverPath ? new Blob([files[coverPath]]) : null,
   };
 }
 
-function readFolderBundle(files, paths, name) {
-  // Bundles may wrap everything in a single folder; index by bare file name.
-  const byName = new Map();
-  for (const path of paths) byName.set(path.split('/').pop().toLowerCase(), files[path]);
+/** "18.txt" -> tier 18; "song.18.txt" -> keyword "song", tier 18; anything else -> trailing digits, or 0 (unknown). */
+function parseChartName(path) {
+  const s = stem(path);
+  let match = s.match(/^\d+$/);
+  if (match) return { keyword: null, tier: parseInt(s, 10) };
+  match = s.match(/^(.+)\.(\d+)$/);
+  if (match) return { keyword: match[1], tier: parseInt(match[2], 10) };
+  match = s.match(/(\d+)$/);
+  return { keyword: null, tier: match ? parseInt(match[1], 10) : 0 };
+}
 
-  const charts = [];
-  for (const [file, data] of byName) {
-    const m = file.match(/^(\d+)\.txt$/);
-    if (m) charts.push({ tier: parseInt(m[1], 10), text: strFromU8(data) });
-  }
-  if (!charts.length) throw new Error(`${name}: no manifest.json and no <tier>.txt chart inside`);
-  charts.sort((a, b) => a.tier - b.tier);
+/** The best file with one of exts: "base.*" first, then by extension preference, then the shallowest. */
+function pickFile(paths, exts) {
+  const candidates = paths.filter((p) => exts.includes(extOf(p)));
+  const depth = (p) => p.split('/').length;
+  candidates.sort((a, b) =>
+    (stem(b).toLowerCase() === 'base') - (stem(a).toLowerCase() === 'base') ||
+    exts.indexOf(extOf(a)) - exts.indexOf(extOf(b)) ||
+    depth(a) - depth(b) ||
+    a.localeCompare(b));
+  return candidates[0] ?? null;
+}
 
-  const audioName = AUDIO_NAMES.find((n) => byName.has(n));
-  if (!audioName) throw new Error(`${name}: no base.ogg / base.mp3 / base.wav inside`);
-  const coverName = COVER_NAMES.find((n) => byName.has(n));
-
-  let title = name.replace(/\.zip$/i, '');
-  let artist = '';
-  let bpm = null;
-  if (byName.has('info.txt')) {
-    const lines = strFromU8(byName.get('info.txt')).split(/\r?\n/);
-    title = lines[0]?.trim() || title;
-    artist = lines[1]?.trim() || '';
-    bpm = Number.isFinite(parseFloat(lines[2])) ? parseFloat(lines[2]) : null;
-  }
-
-  return {
-    keyword: name.replace(/\.zip$/i, ''),
-    title,
-    artist,
-    bpm,
-    charts,
-    audio: byName.get(audioName),
-    cover: coverName ? new Blob([byName.get(coverName)]) : null,
-  };
+function shallowest(paths) {
+  return paths.sort((a, b) => a.split('/').length - b.split('/').length)[0] ?? null;
 }

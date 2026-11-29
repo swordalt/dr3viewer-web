@@ -121,8 +121,8 @@ async function main() {
   let playfield = new Playfield(prepareChart(parseChart(EMPTY_CHART)), settings);
   hud.setSong({ title: '', artist: '', tier: 0, cover: placeholderCover, noteTimes: [] });
 
-  function loadTier(tier) {
-    const entry = bundle.charts.find((c) => `${c.tier}` === `${tier}`);
+  function loadTier(id) {
+    const entry = bundle.charts.find((c) => c.id === id);
     const chart = prepareChart(parseChart(entry.text));
     playfield = new Playfield(chart, settings);
     playfield.onJudge = onJudge;
@@ -138,10 +138,29 @@ async function main() {
       noteTimes: chart.notes.map((n) => n.ms),
     });
     hud.resetCounts(player.position * 1000);
-    console.info(`Loaded tier ${entry.tier}: ${chart.notes.length} notes, ${chart.fakeNotes.length} fake, ` +
+    console.info(`Loaded ${entry.label}: ${chart.notes.length} notes, ${chart.fakeNotes.length} fake, ` +
       `${chart.scs.length} speed changes, last note at ${(chart.lastNoteTime / 1000).toFixed(1)}s; ` +
       `audio prepared in ${player.prepareMs.toFixed(0)} ms`);
     return chart;
+  }
+
+  /**
+   * Parses every chart up front, so a broken bundle cannot leave a half-loaded song. Every .txt in a
+   * bundle counts as a chart, so ones that do not parse are dropped instead of failing the whole bundle.
+   */
+  function dropUnreadableCharts(next) {
+    const errors = [];
+    next.charts = next.charts.filter((c) => {
+      try {
+        prepareChart(parseChart(c.text));
+        return true;
+      } catch (e) {
+        errors.push(`${c.label}: ${e.message}`);
+        console.warn(`${c.file} is not a readable chart, skipping it: ${e.message}`);
+        return false;
+      }
+    });
+    if (!next.charts.length) throw new Error(`No chart could be read (${errors.join('; ')})`);
   }
 
   /** Swaps in a new chart bundle. Throws (leaving the current song untouched) if it is unusable. */
@@ -150,14 +169,7 @@ async function main() {
    * originals stay available to the edit popup's "Reset to original".
    */
   async function openBundle(next, { tier: wantTier = null, startAt = null, info = null } = {}) {
-    // Parse every chart before touching anything, so a broken bundle cannot leave a half-loaded song.
-    for (const c of next.charts) {
-      try {
-        prepareChart(parseChart(c.text));
-      } catch (e) {
-        throw new Error(`Tier ${c.tier} chart could not be read: ${e.message}`);
-      }
-    }
+    dropUnreadableCharts(next);
     player.pause();
     try {
       await player.load(next.audio);
@@ -181,8 +193,10 @@ async function main() {
     }
 
     document.title = `${bundle.title} — DR3FP Web Viewer`;
-    if (wantTier !== null && bundle.charts.some((c) => `${c.tier}` === `${wantTier}`)) tier = `${wantTier}`;
-    else tier = `${bundle.charts[bundle.charts.length - 1].tier}`; // hardest by default
+    // wantTier is a chart id (from the setup step) or a tier number (from ?tier=).
+    const wanted = wantTier === null ? null
+      : bundle.charts.find((c) => c.id === `${wantTier}`) ?? bundle.charts.find((c) => `${c.tier}` === `${wantTier}`);
+    tier = (wanted ?? bundle.charts[bundle.charts.length - 1]).id; // hardest by default
 
     player.seek(0);
     const chart = loadTier(tier);
@@ -228,6 +242,7 @@ async function main() {
   const hideImporter = () => ui.importer.classList.add('hidden');
 
   function showSetup(next) {
+    dropUnreadableCharts(next); // throws before the current setup is discarded
     discardPending();
     pending = { bundle: next, jacket: null, bundleCoverUrl: next.cover ? URL.createObjectURL(next.cover) : null };
     ui.setupTitle.value = next.title;
@@ -235,15 +250,15 @@ async function main() {
     ui.setupTitle.placeholder = next.title;
     ui.setupArtist.placeholder = next.artist;
     ui.setupJacketPreview.src = pending.bundleCoverUrl ?? `assets/${manifest.placeholderCover}`;
-    // Difficulty: one choice per <tier>.txt, hardest selected; hidden when there is only one.
+    // Difficulty: one choice per chart, hardest selected; hidden when there is only one.
     ui.setupTiers.replaceChildren(...next.charts.map((c, i) => {
       const label = document.createElement('label');
       const [r, g, b] = tierColor(c.tier);
       label.style.setProperty('--tier', `rgb(${r * 255} ${g * 255} ${b * 255})`);
-      const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'setupTier', value: `${c.tier}` });
+      const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'setupTier', value: c.id });
       input.checked = i === next.charts.length - 1;
       const span = document.createElement('span');
-      span.textContent = `Tier ${c.tier}`;
+      span.textContent = c.label;
       label.append(input, span);
       return label;
     }));
