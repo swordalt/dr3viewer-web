@@ -7,21 +7,19 @@ const PJ_COLOR = [1.0, 0.9, 0.1];
 // GlobalSetting defaults
 export const DEFAULTS = { noteSpeed: 12, tapSize: 2, flickSize: 3, freeFlickSize: 3, tapAlpha: 3, flickAlpha: 3, freeFlickAlpha: 3 };
 
-// SettingsController "Note Size": the arror size for taps (and multi-taps), directional flicks
-// and free flicks. Normal is the GlobalSetting default above.
-export const NOTE_SIZES = {
-  small: { tapSize: 1, flickSize: 2, freeFlickSize: 2 },
-  normal: { tapSize: 2, flickSize: 3, freeFlickSize: 3 },
-  large: { tapSize: 3, flickSize: 5, freeFlickSize: 5 },
-};
+// TheSettingsManager size sliders: whole steps 0-3, saved as size = step + 1, so 1-4.
+export const ARROR_SIZE_RANGE = [1, 4];
+// TheSettingsManager alpha sliders: whole steps 0-3, drawn at alpha / 3 (0 = hidden, 3 = opaque).
+export const ARROR_ALPHA_RANGE = [0, 3];
 
-// SettingsController "Note Opacity": every arror kind gets the same alpha, drawn at alpha / 3.
-// Multi-tap numerals ignore it (always opaque). The game's Bold (4, i.e. 4/3) is left out: the
-// 8-bit sprite vertex colour clamps it to 1, so it looks exactly like Normal.
-export const NOTE_OPACITIES = {
-  faint: { tapAlpha: 1, flickAlpha: 1, freeFlickAlpha: 1 },
-  normal: { tapAlpha: 3, flickAlpha: 3, freeFlickAlpha: 3 },
-};
+/**
+ * The arror settings for a tap size, a flick size and one alpha for every kind. Free flicks take
+ * the flick size: both default to 3 (Init / GlobalSetting) and share the flick look. Multi-tap
+ * numerals ignore the alpha (always opaque).
+ */
+export function arrorStyle(tapSize, flickSize, alpha) {
+  return { tapSize, flickSize, freeFlickSize: flickSize, tapAlpha: alpha, flickAlpha: alpha, freeFlickAlpha: alpha };
+}
 
 // TheNote.Ready: which arror sprite each kind shows (0 = none).
 const ARROR_FOR_KIND = {

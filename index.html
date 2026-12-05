@@ -74,7 +74,7 @@
       .toggle input:checked::after { transform: translateX(14px); }
       .setting input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .segmented { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); }
-      .segmented.two { grid-template-columns: repeat(2, 1fr); }
+      .segmented.four { grid-template-columns: repeat(4, 1fr); }
       .segmented label { position: relative; cursor: pointer; }
       .segmented input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
       .segmented span { display: block; padding: 4px 0; border-radius: 5px; text-align: center; font-size: 12px; color: var(--muted); transition: background 0.15s, color 0.15s; }
@@ -205,19 +205,31 @@
           <output id="setSpeedValue" for="setSpeed">6.0x</output>
           <input id="setSpeed" type="range" min="1" max="15" step="0.5" value="6" />
         </label>
-        <div class="setting" role="radiogroup" aria-labelledby="setArrowSizeName">
-          <span class="name" id="setArrowSizeName">Note arrow size</span>
-          <div class="segmented" id="setArrowSize">
-            <label><input type="radio" name="arrowSize" value="small" /><span>Small</span></label>
-            <label><input type="radio" name="arrowSize" value="normal" checked /><span>Normal</span></label>
-            <label><input type="radio" name="arrowSize" value="large" /><span>Large</span></label>
+        <div class="setting" role="radiogroup" aria-labelledby="setTapArrowSizeName">
+          <span class="name" id="setTapArrowSizeName">Tap arrow size</span>
+          <div class="segmented four" id="setTapArrowSize">
+            <label><input type="radio" name="tapArrowSize" value="1" /><span>1</span></label>
+            <label><input type="radio" name="tapArrowSize" value="2" checked /><span>2</span></label>
+            <label><input type="radio" name="tapArrowSize" value="3" /><span>3</span></label>
+            <label><input type="radio" name="tapArrowSize" value="4" /><span>4</span></label>
+          </div>
+        </div>
+        <div class="setting" role="radiogroup" aria-labelledby="setFlickArrowSizeName">
+          <span class="name" id="setFlickArrowSizeName">Flick arrow size</span>
+          <div class="segmented four" id="setFlickArrowSize">
+            <label><input type="radio" name="flickArrowSize" value="1" /><span>1</span></label>
+            <label><input type="radio" name="flickArrowSize" value="2" /><span>2</span></label>
+            <label><input type="radio" name="flickArrowSize" value="3" checked /><span>3</span></label>
+            <label><input type="radio" name="flickArrowSize" value="4" /><span>4</span></label>
           </div>
         </div>
         <div class="setting" role="radiogroup" aria-labelledby="setArrowOpacityName">
           <span class="name" id="setArrowOpacityName">Note arrow opacity</span>
-          <div class="segmented two" id="setArrowOpacity">
-            <label><input type="radio" name="arrowOpacity" value="faint" /><span>Faint</span></label>
-            <label><input type="radio" name="arrowOpacity" value="normal" checked /><span>Normal</span></label>
+          <div class="segmented four" id="setArrowOpacity">
+            <label><input type="radio" name="arrowOpacity" value="0" /><span>Hidden</span></label>
+            <label><input type="radio" name="arrowOpacity" value="1" /><span>Faint</span></label>
+            <label><input type="radio" name="arrowOpacity" value="2" /><span>Dim</span></label>
+            <label><input type="radio" name="arrowOpacity" value="3" checked /><span>Normal</span></label>
           </div>
         </div>
         <label class="setting toggle" for="setEffects">

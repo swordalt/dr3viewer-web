@@ -1,6 +1,6 @@
 import { loadBundle, readBundle } from './bundle.js';
 import { parseChart, prepareChart } from './chart.js';
-import { DEFAULTS, NOTE_OPACITIES, NOTE_SIZES, Playfield } from './playfield.js';
+import { ARROR_ALPHA_RANGE, ARROR_SIZE_RANGE, arrorStyle, DEFAULTS, Playfield } from './playfield.js';
 import { SceneRenderer } from './renderer.js';
 import { AUDIO_DEFAULTS, SongPlayer } from './audio.js';
 import { Spectrum } from './spectrum.js';
@@ -25,7 +25,7 @@ const ui = {
   setupBack: $('setupBack'), setupStart: $('setupStart'),
   setSpeed: $('setSpeed'), setSpeedValue: $('setSpeedValue'), setEffects: $('setEffects'),
   setHitsounds: $('setHitsounds'), setHitsoundsValue: $('setHitsoundsValue'), setStats: $('setStats'), stats: $('stats'),
-  setChartStats: $('setChartStats'), chartStats: $('chartStats'), setArrowSize: $('setArrowSize'), setArrowOpacity: $('setArrowOpacity'),
+  setChartStats: $('setChartStats'), chartStats: $('chartStats'), setTapArrowSize: $('setTapArrowSize'), setFlickArrowSize: $('setFlickArrowSize'), setArrowOpacity: $('setArrowOpacity'),
   importer: $('importer'), importFile: $('importFile'), importError: $('importError'),
   importStatus: $('importStatus'), importClose: $('importClose'),
 };
@@ -47,8 +47,9 @@ const EMPTY_CHART = '#OFFSET=0;\n#BEAT=1;\n#BPM_NUMBER=1;\n#BPM [0]=120;\n#BPMS[
 const PREFS_KEY = 'dr3viewer-web-prefs';
 const PREF_DEFAULTS = {
   scrollSpeed: 6, // 1-15x in 0.5 steps, as the game labels it
-  arrowSize: 'normal', // a NOTE_SIZES key, the game's Note Size setting
-  arrowOpacity: 'normal', // a NOTE_OPACITIES key, the game's Note Opacity setting
+  tapArrowSize: DEFAULTS.tapSize, // 1-4, the game's tap size slider
+  flickArrowSize: DEFAULTS.flickSize, // 1-4, the game's flick size slider
+  arrowOpacity: DEFAULTS.tapAlpha, // 0-3, the game's alpha sliders (drawn at value / 3)
   hitEffects: true,
   hitsoundVolume: 50, // percent; 50 is the game's own mix
   showStats: false, // fps / draw-call readout, top right
@@ -69,8 +70,9 @@ function loadPrefs() {
   };
   return {
     scrollSpeed: num(saved.scrollSpeed, 1, 15, 0.5, PREF_DEFAULTS.scrollSpeed),
-    arrowSize: Object.hasOwn(NOTE_SIZES, saved.arrowSize) ? saved.arrowSize : PREF_DEFAULTS.arrowSize,
-    arrowOpacity: Object.hasOwn(NOTE_OPACITIES, saved.arrowOpacity) ? saved.arrowOpacity : PREF_DEFAULTS.arrowOpacity,
+    tapArrowSize: num(saved.tapArrowSize, ...ARROR_SIZE_RANGE, 1, PREF_DEFAULTS.tapArrowSize),
+    flickArrowSize: num(saved.flickArrowSize, ...ARROR_SIZE_RANGE, 1, PREF_DEFAULTS.flickArrowSize),
+    arrowOpacity: num(saved.arrowOpacity, ...ARROR_ALPHA_RANGE, 1, PREF_DEFAULTS.arrowOpacity),
     hitEffects: typeof saved.hitEffects === 'boolean' ? saved.hitEffects : PREF_DEFAULTS.hitEffects,
     hitsoundVolume: num(saved.hitsoundVolume, 0, 100, 1, PREF_DEFAULTS.hitsoundVolume),
     showStats: typeof saved.showStats === 'boolean' ? saved.showStats : PREF_DEFAULTS.showStats,
@@ -453,9 +455,9 @@ async function main() {
   // --- settings popup ---
   const applyPrefs = () => {
     playfield.setNoteSpeed(prefs.scrollSpeed * 2); // the game's noteSpeed is twice the labelled speed
-    const arrorStyle = { ...NOTE_SIZES[prefs.arrowSize], ...NOTE_OPACITIES[prefs.arrowOpacity] };
-    Object.assign(settings, arrorStyle); // for playfields made later (tier changes)
-    playfield.setArrorStyle(arrorStyle);
+    const style = arrorStyle(prefs.tapArrowSize, prefs.flickArrowSize, prefs.arrowOpacity);
+    Object.assign(settings, style); // for playfields made later (tier changes)
+    playfield.setArrorStyle(style);
     // GlobalSetting.DisableHitEffect: the particles only; the PERFECT text stays.
     hitEffects.enabled = prefs.hitEffects;
     if (!prefs.hitEffects) hitEffects.clear();
@@ -463,7 +465,8 @@ async function main() {
     ui.setSpeed.value = String(prefs.scrollSpeed);
     ui.setSpeedValue.textContent = `${prefs.scrollSpeed.toFixed(1)}x`;
     ui.setEffects.checked = prefs.hitEffects;
-    ui.setArrowSize.querySelector(`input[value="${prefs.arrowSize}"]`).checked = true;
+    ui.setTapArrowSize.querySelector(`input[value="${prefs.tapArrowSize}"]`).checked = true;
+    ui.setFlickArrowSize.querySelector(`input[value="${prefs.flickArrowSize}"]`).checked = true;
     ui.setArrowOpacity.querySelector(`input[value="${prefs.arrowOpacity}"]`).checked = true;
     ui.setHitsounds.value = String(prefs.hitsoundVolume);
     ui.setHitsoundsValue.textContent = `${prefs.hitsoundVolume}%`;
@@ -474,8 +477,9 @@ async function main() {
     savePrefs(prefs);
   };
   ui.setSpeed.addEventListener('input', () => { prefs.scrollSpeed = parseFloat(ui.setSpeed.value); applyPrefs(); });
-  ui.setArrowSize.addEventListener('change', (e) => { prefs.arrowSize = e.target.value; applyPrefs(); });
-  ui.setArrowOpacity.addEventListener('change', (e) => { prefs.arrowOpacity = e.target.value; applyPrefs(); });
+  ui.setTapArrowSize.addEventListener('change', (e) => { prefs.tapArrowSize = Number(e.target.value); applyPrefs(); });
+  ui.setFlickArrowSize.addEventListener('change', (e) => { prefs.flickArrowSize = Number(e.target.value); applyPrefs(); });
+  ui.setArrowOpacity.addEventListener('change', (e) => { prefs.arrowOpacity = Number(e.target.value); applyPrefs(); });
   ui.setEffects.addEventListener('change', () => { prefs.hitEffects = ui.setEffects.checked; applyPrefs(); });
   ui.setHitsounds.addEventListener('input', () => { prefs.hitsoundVolume = parseInt(ui.setHitsounds.value, 10); applyPrefs(); });
   ui.setStats.addEventListener('change', () => { prefs.showStats = ui.setStats.checked; applyPrefs(); });
