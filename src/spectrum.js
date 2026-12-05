@@ -29,6 +29,7 @@ export class Spectrum {
     this.bandMin = MIDDLE_FREQUENCIES.map((f) => index(f / BANDWIDTH));
     this.bandMax = MIDDLE_FREQUENCIES.map((f) => index(f * BANDWIDTH));
     this.meanLevels = new Float32Array(MIDDLE_FREQUENCIES.length);
+    this.usedBins = Math.max(...this.bandMax) + 1; // bins above the top band are never read
   }
 
   accumulate(buffer, frame, gain) {
@@ -37,7 +38,8 @@ export class Spectrum {
     const scale = gain / channels;
     for (let c = 0; c < channels; c++) {
       const data = buffer.getChannelData(c);
-      for (let i = 0; i < FFT_SIZE; i++) this.real[i] += data[frame + i] * scale;
+      const real = this.real;
+      for (let i = 0; i < FFT_SIZE; i++) real[i] += data[frame + i] * scale;
     }
     return true;
   }
@@ -87,8 +89,9 @@ export class Spectrum {
       this.fft();
     }
     const normalize = MAGNITUDE_SCALE / FFT_SIZE;
-    for (let i = 0; i < this.raw.length; i++) {
-      this.raw[i] = Math.hypot(this.real[i], this.imag[i]) * normalize;
+    const { raw, real, imag } = this;
+    for (let i = 0; i < this.usedBins; i++) {
+      raw[i] = Math.sqrt(real[i] * real[i] + imag[i] * imag[i]) * normalize;
     }
     const filter = Math.exp(-SENSIBILITY * dt);
     for (let b = 0; b < this.meanLevels.length; b++) {

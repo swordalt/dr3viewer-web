@@ -4,6 +4,14 @@ import { layout, loadImage, measureBounds, paintCanvas, paintLooseText, prepareT
 const WORLD_CANVASES = ['CanvasSongData', 'CanvasProgramInfo', 'CanvasPause', 'CanvasScoreData'];
 const PANEL_PX_PER_UNIT = 2;
 const COMBO_PX_PER_UNIT = 1;
+const JUDGE_BEAMS = ['ImagePerfectBeam', 'ImagePerfectBeam2', 'ImageGoodBeam', 'ImageMissBeam'];
+const COMBO_PARTS = [['label', 'COMBO'], ['red', null], ['blue', null], ['white', null]];
+
+// updateCombo scratch, reused every frame.
+const _local = new THREE.Matrix4();
+const _pos = new THREE.Vector3();
+const _scale = new THREE.Vector3();
+const _rot = new THREE.Quaternion();
 
 // Util.GetTierColor
 export function tierColor(tier) {
@@ -99,9 +107,12 @@ export class Hud {
     this.node = (panel, name) => this.panels.get(panel).nodes.get(name);
 
     // The judgement bars start invisible (UpdateGameplay fades them out within the first frames).
-    for (const n of ['ImagePerfectBeam', 'ImagePerfectBeam2', 'ImageGoodBeam', 'ImageMissBeam']) {
-      this.node('CanvasScoreData', n).image.color[3] = 0;
-    }
+    this.beamImages = JUDGE_BEAMS.map((n) => this.node('CanvasScoreData', n).image);
+    for (const img of this.beamImages) img.color[3] = 0;
+    this.scorePanel = this.panels.get('CanvasScoreData');
+    this.songPanel = this.panels.get('CanvasSongData');
+    this.sliderFill = this.node('CanvasSongData', 'Fill');
+    this.sliderHandle = this.node('CanvasSongData', 'Handle');
 
     this.buildCombo(hudJson.CanvasCombo);
 
@@ -229,14 +240,14 @@ export class Hud {
     }
 
     // UpdateGameplay: judgement bars fade at 2/s and snap off below 0.1.
-    const beams = ['ImagePerfectBeam', 'ImagePerfectBeam2', 'ImageGoodBeam', 'ImageMissBeam'];
     for (let i = 0; i < 4; i++) {
       const a = this.beamAlpha[i];
       const next = a > 0.1 ? a - 2 * dt : 0;
-      if (next !== a || this.node('CanvasScoreData', beams[i]).image.color[3] !== next) {
+      const img = this.beamImages[i];
+      if (next !== a || img.color[3] !== next) {
         this.beamAlpha[i] = next;
-        this.node('CanvasScoreData', beams[i]).image.color[3] = next;
-        this.panels.get('CanvasScoreData').dirty = true;
+        img.color[3] = next;
+        this.scorePanel.dirty = true;
       }
     }
 
@@ -244,13 +255,13 @@ export class Hud {
     const v = Math.max(0, Math.min(1, progress));
     if (Math.abs(v - this.sliderValue) > 0.0015) {
       this.sliderValue = v;
-      const fill = this.node('CanvasSongData', 'Fill');
+      const fill = this.sliderFill;
       fill.anchorMin = { x: 0, y: 0 };
       fill.anchorMax = { x: v, y: 1 };
-      const handle = this.node('CanvasSongData', 'Handle');
+      const handle = this.sliderHandle;
       handle.anchorMin = { x: v, y: 0 };
       handle.anchorMax = { x: v, y: 1 };
-      this.panels.get('CanvasSongData').dirty = true;
+      this.songPanel.dirty = true;
     }
 
     this.updateCombo(dt);
@@ -268,8 +279,9 @@ export class Hud {
     const combo = this.state.combo;
     // COMBO display hides a combo of 2 or less.
     const visible = combo > 2;
-    const text = `${combo}`;
-    for (const [k, label] of [['label', 'COMBO'], ['red', text], ['blue', text], ['white', text]]) {
+    const text = visible ? `${combo}` : '';
+    for (const [k, fixed] of COMBO_PARTS) {
+      const label = fixed ?? text;
       const q = c[k];
       q.mesh.visible = visible;
       if (!visible) continue;
@@ -280,7 +292,10 @@ export class Hud {
         q.material.map = q.texture;
         q.text = label;
       }
-      q.material.color.setRGB(...q.color);
+      if (!q.colorSet) {
+        q.material.color.setRGB(q.color[0], q.color[1], q.color[2]);
+        q.colorSet = true;
+      }
       // ComboAnimation: scale and position ease back at 10/s.
       if (k !== 'label') {
         q.scale -= (q.scale - 1) * dt * 10;
@@ -288,12 +303,12 @@ export class Hud {
         q.offset.y -= q.offset.y * dt * 10;
       }
       const s = q.scale ?? 1;
-      const local = new THREE.Matrix4().compose(
-        new THREE.Vector3(q.pivot.x + (q.offset?.x ?? 0), q.pivot.y + (q.offset?.y ?? 0), 0),
-        new THREE.Quaternion(),
-        new THREE.Vector3(q.size.w * s, q.size.h * s, 1),
+      _local.compose(
+        _pos.set(q.pivot.x + (q.offset?.x ?? 0), q.pivot.y + (q.offset?.y ?? 0), 0),
+        _rot,
+        _scale.set(q.size.w * s, q.size.h * s, 1),
       );
-      q.mesh.matrix.multiplyMatrices(c.base, local);
+      q.mesh.matrix.multiplyMatrices(c.base, _local);
     }
   }
 }

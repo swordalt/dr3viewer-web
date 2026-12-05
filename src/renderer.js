@@ -2,6 +2,13 @@ import * as THREE from 'three';
 
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
 
+// Scratch objects for setCamera (reused every frame).
+const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _quat = new THREE.Quaternion();
+const _pos = new THREE.Vector3();
+const _one = new THREE.Vector3(1, 1, 1);
+const _unity = new THREE.Matrix4();
+
 function loadImage(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -81,7 +88,7 @@ function buildAtlas(entries) {
 
 /**
  * A dynamic mesh of 3-column strips (8 vertices each: a 9-slice sprite with no vertical border,
- * or a tail ribbon). Refilled every frame.
+ * or a tail ribbon). Refilled every frame; only the strips written this frame are uploaded.
  */
 class StripBatch {
   constructor(material, renderOrder) {
@@ -90,6 +97,7 @@ class StripBatch {
     this.geometry = new THREE.BufferGeometry();
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.frustumCulled = false;
+    this.mesh.matrixAutoUpdate = false;
     this.mesh.renderOrder = renderOrder;
     this.grow(256);
   }
@@ -125,31 +133,42 @@ class StripBatch {
   add(p, u, v0, v1, r, g, b, a) {
     if (this.count === this.capacity) this.grow(this.capacity * 2);
     const s = this.count++;
-    this.positions.set(p, s * 24);
+    const pos = this.positions;
+    const po = s * 24;
+    for (let k = 0; k < 24; k++) pos[po + k] = p[k];
     const uv = this.uvs;
     const o = s * 16;
     for (let c = 0; c < 4; c++) {
-      uv[o + c * 4] = u[c]; uv[o + c * 4 + 1] = v0;
-      uv[o + c * 4 + 2] = u[c]; uv[o + c * 4 + 3] = v1;
+      const uc = u[c];
+      uv[o + c * 4] = uc; uv[o + c * 4 + 1] = v0;
+      uv[o + c * 4 + 2] = uc; uv[o + c * 4 + 3] = v1;
     }
     const col = this.colors;
-    for (let k = 0; k < 8; k++) {
-      const ci = s * 32 + k * 4;
-      col[ci] = r; col[ci + 1] = g; col[ci + 2] = b; col[ci + 3] = a;
+    const co = s * 32;
+    for (let k = 0; k < 32; k += 4) {
+      col[co + k] = r; col[co + k + 1] = g; col[co + k + 2] = b; col[co + k + 3] = a;
     }
   }
 
   end() {
-    this.geometry.setDrawRange(0, this.count * 18);
-    for (const attr of [this.posAttr, this.uvAttr, this.colAttr]) {
-      attr.clearUpdateRanges();
-      attr.needsUpdate = true;
-    }
+    const n = this.count;
+    this.geometry.setDrawRange(0, n * 18);
+    // An empty batch draws nothing, so there is nothing worth uploading.
+    if (n === 0) return;
+    this.posAttr.clearUpdateRanges();
+    this.posAttr.addUpdateRange(0, n * 24);
+    this.posAttr.needsUpdate = true;
+    this.uvAttr.clearUpdateRanges();
+    this.uvAttr.addUpdateRange(0, n * 16);
+    this.uvAttr.needsUpdate = true;
+    this.colAttr.clearUpdateRanges();
+    this.colAttr.addUpdateRange(0, n * 32);
+    this.colAttr.needsUpdate = true;
   }
 }
 
 // Unity sprite slicing along x only (all note bodies have a left/right border, none vertical).
-function slicedColumns(left, right, borderL, borderR) {
+function slicedColumns(left, right, borderL, borderR, out) {
   const width = right - left;
   let bl = borderL;
   let br = borderR;
@@ -158,7 +177,8 @@ function slicedColumns(left, right, borderL, borderR) {
     bl *= k;
     br *= k;
   }
-  return [left, left + bl, right - br, right];
+  out[0] = left; out[1] = left + bl; out[2] = right - br; out[3] = right;
+  return out;
 }
 
 export class SceneRenderer {
@@ -172,6 +192,9 @@ export class SceneRenderer {
 
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 120);
     this.camera.matrixAutoUpdate = false;
+    this.cameraPos = [0, 0, 0];
+    // Unity-space camera basis, for anything that has to face the camera (particles).
+    this.cameraBasis = { position: this.cameraPos, right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1], fov: this.camera.fov };
 
     this.bgScene = new THREE.Scene();
     this.bgCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
@@ -185,17 +208,57 @@ export class SceneRenderer {
     }
     this.meshScene.add(this.meshRoot);
     this.mainScene.add(this.mainRoot);
+
+    // fillNotes scratch, reused every frame.
+    this.placePool = [];
+    this.spritePool = [];
+    this.sprites = [];
+    this.P = new Array(24).fill(0);
+    this.xs = [0, 0, 0, 0];
   }
 
   async load(manifest, baseUrl) {
     const url = (e) => `${baseUrl}${encodeURI(e.file)}`;
+    // Every image is fetched at once; everything below is still built in the original order.
+    const all = (obj) => Promise.all(Object.entries(obj).map(async ([k, e]) => ({ k, e, img: await loadImage(url(e)) })));
+    const [notes, arrors, tails, worlds] = await Promise.all([
+      all(manifest.notes),
+      all(manifest.arrors),
+      Promise.all(manifest.tails.map((e) => loadImage(url(e)))),
+      all(manifest.world),
+    ]);
     const noteEntries = [];
-    for (const [kind, e] of Object.entries(manifest.notes)) noteEntries.push({ key: `n${kind}`, img: await loadImage(url(e)), meta: e });
-    for (const [idx, e] of Object.entries(manifest.arrors)) noteEntries.push({ key: `a${idx}`, img: await loadImage(url(e)), meta: e });
+    for (const { k, e, img } of notes) noteEntries.push({ key: `n${k}`, img, meta: e });
+    for (const { k, e, img } of arrors) noteEntries.push({ key: `a${k}`, img, meta: e });
     const atlas = buildAtlas(noteEntries);
     this.atlasRects = atlas.rects;
     this.noteMeta = manifest.notes;
     this.arrorMeta = manifest.arrors;
+
+    // Per-kind draw data, resolved once instead of per note per frame.
+    this.noteInfo = {};
+    for (const [kind, meta] of Object.entries(manifest.notes)) {
+      const rect = this.atlasRects.get(`n${kind}`);
+      if (!rect) continue;
+      const du = rect.u1 - rect.u0;
+      const ppu = meta.ppu;
+      this.noteInfo[kind] = {
+        rect,
+        borderL: meta.border[0] / ppu,
+        borderR: meta.border[2] / ppu,
+        us: [0, meta.border[0] / meta.width, 1 - meta.border[2] / meta.width, 1].map((u) => rect.u0 + u * du),
+      };
+    }
+    this.arrorInfo = {};
+    for (const [idx, meta] of Object.entries(manifest.arrors)) {
+      const rect = this.atlasRects.get(`a${idx}`);
+      const du = rect.u1 - rect.u0;
+      this.arrorInfo[idx] = {
+        rect,
+        size: meta.width / meta.ppu,
+        us: [0, 1 / 3, 2 / 3, 1].map((u) => rect.u0 + u * du),
+      };
+    }
     const atlasMat = spriteMaterial(atlas.texture);
 
     // Main pass sorting groups (SpriteRenderer.sortingOrder): 1 = other notes, 2 = flicks, 3 = taps.
@@ -209,33 +272,55 @@ export class SceneRenderer {
       3: new StripBatch(atlasMat, 3),
       arror: new StripBatch(atlasMat, 3.1),
     };
-    for (const b of Object.values(this.noteBatches)) this.mainRoot.add(b.mesh);
+    this.noteBatchList = Object.values(this.noteBatches);
+    for (const b of this.noteBatchList) this.mainRoot.add(b.mesh);
 
     // Tail ribbons, one batch per tail material (MeshDrawer), in the mesh pass.
     this.tailBatches = [];
-    for (const e of manifest.tails) {
-      const batch = new StripBatch(flareMaterial(makeTexture(await loadImage(url(e)))), 10);
+    for (const img of tails) {
+      const batch = new StripBatch(flareMaterial(makeTexture(img)), 10);
       this.tailBatches.push(batch);
       this.meshRoot.add(batch.mesh);
     }
 
     const world = {};
-    for (const [k, e] of Object.entries(manifest.world)) world[k] = { img: await loadImage(url(e)), meta: e };
+    for (const { k, e, img } of worlds) world[k] = { img, meta: e };
     this.buildStaticSet(world);
   }
 
-  /** A flat sprite lying on the rail (rotation +90° about X): image top points to +z. */
-  flatSprite(tex, cx, y, cz, w, d, color, renderOrder) {
+  /**
+   * Flat sprites lying on the rail (rotation +90° about X): image top points to +z. Several quads
+   * sharing a texture become one mesh; they draw in list order, as separate meshes at the same
+   * spot would.
+   */
+  flatQuads(tex, quads, renderOrder) {
+    const pos = [];
+    const uv = [];
+    const col = [];
+    const idx = [];
+    quads.forEach(({ cx, y, cz, w, d, color }, i) => {
+      const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
+      pos.push(x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+      uv.push(0, 0, 1, 0, 0, 1, 1, 1);
+      col.push(...color, ...color, ...color, ...color);
+      const o = i * 4;
+      idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+    });
     const geo = new THREE.BufferGeometry();
-    const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2;
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1], 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute([...color, ...color, ...color, ...color], 4));
-    geo.setIndex([0, 1, 2, 2, 1, 3]);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    geo.setIndex(idx);
     const mesh = new THREE.Mesh(geo, spriteMaterial(tex));
     mesh.renderOrder = renderOrder;
     mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
     return mesh;
+  }
+
+  /** A single flat sprite on the rail. */
+  flatSprite(tex, cx, y, cz, w, d, color, renderOrder) {
+    return this.flatQuads(tex, [{ cx, y, cz, w, d, color }], renderOrder);
   }
 
   buildStaticSet(world) {
@@ -246,6 +331,7 @@ export class SceneRenderer {
     // Backdrop: BackgroundCanvas Image, 4096x4096 canvas units, CanvasScaler 1920x1080 match width.
     const bgGeo = new THREE.PlaneGeometry(1, 1);
     this.backdrop = new THREE.Mesh(bgGeo, new THREE.MeshBasicMaterial({ map: tex.nebula, depthTest: false, depthWrite: false }));
+    this.backdrop.matrixAutoUpdate = false; // scale is set in resize()
     this.bgScene.add(this.backdrop);
 
     // --- mesh pass (layer 9) ---
@@ -254,13 +340,14 @@ export class SceneRenderer {
     this.meshRoot.add(this.flatSprite(tex.background, 0, -0.3, 16, bw * 6.25, bh * 6.25, [0, 0.19607843, 0.39215687, 0.078431375], 0));
     this.meshRoot.add(this.flatSprite(tex.background, 0, -0.1, 16, bw * 6.25, bh * 6.25, [0, 0.19607843, 0.39215687, 0.78431374], 1));
     // Judge beams: BeamGroup (z 5.5) children at local y 5 -> world z 10.5; sprite 1x10, scale (1,2).
+    // All 16 in one mesh; their colours are rewritten only when a beam changes.
     const [beamW, beamH] = size('beam');
-    this.beams = [];
-    for (let i = 0; i < 16; i++) {
-      const m = this.flatSprite(tex.beam, -7.5 + i, 0, 10.5, beamW, beamH * 2, [1, 1, 1, 0], 2);
-      this.beams.push(m);
-      this.meshRoot.add(m);
-    }
+    const beamQuads = [];
+    for (let i = 0; i < 16; i++) beamQuads.push({ cx: -7.5 + i, y: 0, cz: 10.5, w: beamW, d: beamH * 2, color: [1, 1, 1, 0] });
+    this.beamMesh = this.flatQuads(tex.beam, beamQuads, 2);
+    this.beamColorAttr = this.beamMesh.geometry.attributes.color;
+    this.beamLast = new Float64Array(16 * 4).fill(NaN);
+    this.meshRoot.add(this.beamMesh);
 
     // --- main pass (default layer) ---
     // HanteiLine (z 0.5) / HanteiLine2 (z -0.5): 2x2 sliced at native size, scaled (8, 2).
@@ -268,9 +355,9 @@ export class SceneRenderer {
     this.mainRoot.add(this.flatSprite(tex.hanteiline, 0, 0, 0.5, 16, 4, [1, 1, 1, 1], 0));
     // HP strip: 20 segments at x = -7.6 + 0.8i, scale (0.35, 0.2), green at full HP (dark side).
     const [hw, hh] = size('hpbar');
-    for (let i = 0; i < 20; i++) {
-      this.mainRoot.add(this.flatSprite(tex.hpbar, -7.6 + 0.8 * i, 0, 0, hw * 0.35, hh * 0.2, [0, 1, 0, 1], 0));
-    }
+    const hpQuads = [];
+    for (let i = 0; i < 20; i++) hpQuads.push({ cx: -7.6 + 0.8 * i, y: 0, cz: 0, w: hw * 0.35, d: hh * 0.2, color: [0, 1, 0, 1] });
+    this.mainRoot.add(this.flatQuads(tex.hpbar, hpQuads, 0));
     // AudioSpectrum: 31 bars per side at x = ±8, z = 1, 3, ... 61, rotated -90° about Y so the
     // sprite's width (1.8 after scaling) runs along +z; pivot at the bottom, height = level * 20.
     // Drawn before the HUD panels (renderOrder 0.5+), which sit on top of the bars in the game.
@@ -279,6 +366,8 @@ export class SceneRenderer {
     this.spectrumUnitHeight = size('spectrum')[1];
     this.mainRoot.add(this.spectrumBatch.mesh);
     this.spectrumLevels = new Float32Array(31);
+    this.spectrumU = [0, 1 / 3, 2 / 3, 1];
+    this.spectrumZ = [0, 0, 0, 0];
   }
 
   setSpectrum(levels) {
@@ -287,20 +376,22 @@ export class SceneRenderer {
 
   fillSpectrum() {
     const b = this.spectrumBatch;
-    const P = new Array(24);
+    const P = this.P;
+    const zs = this.spectrumZ;
     const half = this.spectrumWidth / 2;
     b.begin();
-    for (const x of [-8, 8]) {
+    for (let side = 0; side < 2; side++) {
+      const x = side === 0 ? -8 : 8;
       for (let i = 0; i < 31; i++) {
         const h = this.spectrumLevels[i] * 20 * this.spectrumUnitHeight;
         if (h <= 0.0001) continue;
         const zc = 1 + 2 * i;
-        const zs = [zc - half, zc - half / 3, zc + half / 3, zc + half];
+        zs[0] = zc - half; zs[1] = zc - half / 3; zs[2] = zc + half / 3; zs[3] = zc + half;
         for (let c = 0; c < 4; c++) {
           P[c * 6] = x; P[c * 6 + 1] = 0; P[c * 6 + 2] = zs[c];
           P[c * 6 + 3] = x; P[c * 6 + 4] = h; P[c * 6 + 5] = zs[c];
         }
-        b.add(P, [0, 1 / 3, 2 / 3, 1], 0, 1, 1, 1, 1, 1);
+        b.add(P, this.spectrumU, 0, 1, 1, 1, 1, 1);
       }
     }
     b.end();
@@ -318,40 +409,53 @@ export class SceneRenderer {
     this.bgCamera.updateProjectionMatrix();
     const s = 4096 * (width / 1920);
     this.backdrop.scale.set(s, s, 1);
+    this.backdrop.updateMatrix();
   }
 
   setCamera(cam) {
     // Unity: Quaternion.Euler(x, y, z) applies z, then x, then y. Build that in Unity space and
     // conjugate by the z-mirror for three.js (which also swaps +z-forward for -z-forward).
     const d = Math.PI / 180;
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(cam.pitch * d, cam.yaw * d, cam.roll * d, 'YXZ'));
-    const unity = new THREE.Matrix4().compose(new THREE.Vector3(cam.x, cam.y, cam.z), q, new THREE.Vector3(1, 1, 1));
+    _quat.setFromEuler(_euler.set(cam.pitch * d, cam.yaw * d, cam.roll * d, 'YXZ'));
+    const unity = _unity.compose(_pos.set(cam.x, cam.y, cam.z), _quat, _one);
     this.camera.matrix.copy(MIRROR).multiply(unity).multiply(MIRROR);
     this.camera.matrixWorldNeedsUpdate = true;
-    this.cameraPos = [cam.x, cam.y, cam.z];
+    const p = this.cameraPos;
+    p[0] = cam.x; p[1] = cam.y; p[2] = cam.z;
     // Unity-space camera basis, for anything that has to face the camera (particles).
     const e = unity.elements;
-    this.cameraBasis = {
-      position: this.cameraPos,
-      right: [e[0], e[1], e[2]],
-      up: [e[4], e[5], e[6]],
-      forward: [e[8], e[9], e[10]],
-      fov: this.camera.fov,
-    };
+    const basis = this.cameraBasis;
+    basis.right[0] = e[0]; basis.right[1] = e[1]; basis.right[2] = e[2];
+    basis.up[0] = e[4]; basis.up[1] = e[5]; basis.up[2] = e[6];
+    basis.forward[0] = e[8]; basis.forward[1] = e[9]; basis.forward[2] = e[10];
+    basis.fov = this.camera.fov;
+  }
+
+  updateBeams(playfield) {
+    const col = this.beamColorAttr;
+    const arr = col.array;
+    const last = this.beamLast;
+    let changed = false;
+    for (let i = 0; i < 16; i++) {
+      const [r, g, b] = playfield.beamColor[i];
+      const a = playfield.beamAlpha[i];
+      const l = i * 4;
+      if (last[l] === r && last[l + 1] === g && last[l + 2] === b && last[l + 3] === a) continue;
+      last[l] = r; last[l + 1] = g; last[l + 2] = b; last[l + 3] = a;
+      for (let k = 0; k < 4; k++) {
+        const o = (i * 4 + k) * 4;
+        arr[o] = r; arr[o + 1] = g; arr[o + 2] = b; arr[o + 3] = a;
+      }
+      changed = true;
+    }
+    if (changed) col.needsUpdate = true;
   }
 
   drawFrame(playfield, beforeRender = null) {
     this.setCamera(playfield.camera);
     if (beforeRender) beforeRender(this.cameraBasis);
 
-    for (let i = 0; i < 16; i++) {
-      const col = this.beams[i].geometry.attributes.color;
-      const [r, g, b] = playfield.beamColor[i];
-      const a = playfield.beamAlpha[i];
-      for (let k = 0; k < 4; k++) col.setXYZW(k, r, g, b, a);
-      col.needsUpdate = true;
-    }
-
+    this.updateBeams(playfield);
     this.fillNotes(playfield);
     this.fillSpectrum();
 
@@ -367,14 +471,23 @@ export class SceneRenderer {
 
   fillNotes(playfield) {
     for (const b of this.tailBatches) b.begin();
-    for (const b of Object.values(this.noteBatches)) b.begin();
+    for (const b of this.noteBatchList) b.begin();
 
     const [cx, cy, cz] = this.cameraPos;
-    const sprites = []; // {order, dist, emit}
-    const tmp = {};
-    const P = new Array(24);
-    for (const n of playfield.active) {
-      const t = playfield.place(n, { ...tmp });
+    const sprites = this.sprites; // {order, dist, n, t, isNote, info}, pooled
+    const pool = this.spritePool;
+    const places = this.placePool;
+    sprites.length = 0;
+    let used = 0;
+    const take = () => {
+      if (used === pool.length) pool.push({ order: 0, dist: 0, n: null, t: null, isNote: true, info: null });
+      return pool[used++];
+    };
+    const P = this.P;
+    const active = playfield.active;
+    for (let i = 0; i < active.length; i++) {
+      const n = active[i];
+      const t = playfield.place(n, places[i] ?? (places[i] = {}));
 
       // Tail ribbon (MeshDrawer.AddQue), drawn unless it is entirely behind the judge line.
       if (n.tail && n.tailMaterial >= 0 && !(t.z <= 0 && t.pz <= 0)) {
@@ -382,58 +495,69 @@ export class SceneRenderer {
         const p = n.pos - 8;
         const pr = pp + n.parent_width;
         const r = p + n.width;
-        const pts = [
-          [pp, t.pz], [p, t.z], [pp + 0.4, t.pz], [p + 0.4, t.z],
-          [pr - 0.4, t.pz], [r - 0.4, t.z], [pr, t.pz], [r, t.z],
-        ];
-        for (let k = 0; k < 8; k++) { P[k * 3] = pts[k][0]; P[k * 3 + 1] = -0.1; P[k * 3 + 2] = pts[k][1]; }
-        this.tailBatches[n.tailMaterial].add(P, [0, 0.25, 0.75, 1], 0, 1, 1, 1, 1, 1);
+        // Points (x, z) in near/far pairs; y is -0.1 throughout.
+        P[0] = pp; P[2] = t.pz;
+        P[3] = p; P[5] = t.z;
+        P[6] = pp + 0.4; P[8] = t.pz;
+        P[9] = p + 0.4; P[11] = t.z;
+        P[12] = pr - 0.4; P[14] = t.pz;
+        P[15] = r - 0.4; P[17] = t.z;
+        P[18] = pr; P[20] = t.pz;
+        P[21] = r; P[23] = t.z;
+        for (let k = 1; k < 24; k += 3) P[k] = -0.1;
+        this.tailBatches[n.tailMaterial].add(P, TAIL_U, 0, 1, 1, 1, 1, 1);
       }
 
-      const rect = this.atlasRects.get(`n${n.kind}`);
-      if (rect) {
+      const info = this.noteInfo[n.kind];
+      if (info) {
         const dx = t.x - cx, dy = t.y - cy, dz = t.z - cz;
-        sprites.push({ order: n.sortingOrder, dist: dx * dx + dy * dy + dz * dz, n, t, kind: 'note', rect });
+        const s = take();
+        s.order = n.sortingOrder; s.dist = dx * dx + dy * dy + dz * dz; s.n = n; s.t = t; s.isNote = true; s.info = info;
+        sprites.push(s);
       }
       if (n.arror) {
         const ay = t.y + n.arrorOffsetY;
         const dx = t.x - cx, dy = ay - cy, dz = t.z - cz;
-        sprites.push({ order: 2, dist: dx * dx + dy * dy + dz * dz, n, t, kind: 'arror', rect: this.atlasRects.get(`a${n.arror}`) });
+        const s = take();
+        s.order = 2; s.dist = dx * dx + dy * dy + dz * dz; s.n = n; s.t = t; s.isNote = false; s.info = this.arrorInfo[n.arror];
+        sprites.push(s);
       }
     }
 
     // Unity sorts transparent sprites by sorting order, then back to front.
-    sprites.sort((a, b) => b.dist - a.dist);
-    for (const s of sprites) {
-      const { n, t, rect } = s;
-      const du = rect.u1 - rect.u0;
-      if (s.kind === 'note') {
-        const meta = this.noteMeta[n.kind];
-        const ppu = meta.ppu;
-        const xs = slicedColumns(t.x - n.width / 2, t.x + n.width / 2, meta.border[0] / ppu, meta.border[2] / ppu);
-        const us = [0, meta.border[0] / meta.width, 1 - meta.border[2] / meta.width, 1].map((u) => rect.u0 + u * du);
+    sprites.sort(byDistance);
+    const xs = this.xs;
+    for (let i = 0; i < sprites.length; i++) {
+      const s = sprites[i];
+      const { n, t, info } = s;
+      const rect = info.rect;
+      if (s.isNote) {
+        slicedColumns(t.x - n.width / 2, t.x + n.width / 2, info.borderL, info.borderR, xs);
         const z0 = t.z - t.depth / 2;
         const z1 = t.z + t.depth / 2;
         for (let c = 0; c < 4; c++) {
           P[c * 6] = xs[c]; P[c * 6 + 1] = t.y; P[c * 6 + 2] = z0;
           P[c * 6 + 3] = xs[c]; P[c * 6 + 4] = t.y; P[c * 6 + 5] = z1;
         }
-        this.noteBatches[s.order].add(P, us, rect.v0, rect.v1, 1, 1, 1, n.alpha);
+        this.noteBatches[s.order].add(P, info.us, rect.v0, rect.v1, 1, 1, 1, n.alpha);
       } else {
-        const meta = this.arrorMeta[n.arror];
-        const half = (meta.width / meta.ppu) * n.arrorScale * 0.5;
+        const half = info.size * n.arrorScale * 0.5;
         const ay = t.y + n.arrorOffsetY;
-        const xs = [t.x - half, t.x - half / 3, t.x + half / 3, t.x + half];
-        const us = [0, 1 / 3, 2 / 3, 1].map((u) => rect.u0 + u * du);
+        xs[0] = t.x - half; xs[1] = t.x - half / 3; xs[2] = t.x + half / 3; xs[3] = t.x + half;
         for (let c = 0; c < 4; c++) {
           P[c * 6] = xs[c]; P[c * 6 + 1] = ay - half; P[c * 6 + 2] = t.z;
           P[c * 6 + 3] = xs[c]; P[c * 6 + 4] = ay + half; P[c * 6 + 5] = t.z;
         }
-        this.noteBatches.arror.add(P, us, rect.v0, rect.v1, 1, 1, 1, n.arrorAlpha);
+        this.noteBatches.arror.add(P, info.us, rect.v0, rect.v1, 1, 1, 1, n.arrorAlpha);
       }
     }
+    // Drop references to this frame's notes so the pool does not keep old charts alive.
+    for (let i = 0; i < used; i++) { pool[i].n = null; pool[i].t = null; }
 
     for (const b of this.tailBatches) b.end();
-    for (const b of Object.values(this.noteBatches)) b.end();
+    for (const b of this.noteBatchList) b.end();
   }
 }
+
+const TAIL_U = [0, 0.25, 0.75, 1];
+const byDistance = (a, b) => b.dist - a.dist;

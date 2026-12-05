@@ -155,8 +155,10 @@ async function main() {
   function dropUnreadableCharts(next) {
     const errors = [];
     next.charts = next.charts.filter((c) => {
+      if (c.readable) return true; // already checked (the setup step, then opening the bundle)
       try {
         prepareChart(parseChart(c.text));
+        c.readable = true;
         return true;
       } catch (e) {
         errors.push(`${c.label}: ${e.message}`);
@@ -667,7 +669,9 @@ async function main() {
       hitEffects.draw(camera);
       judgeSprites.draw();
     });
-    if (!ui.seek.matches(':active')) ui.seek.value = String(Math.round((player.position / duration) * 1000) || 0);
+    const seekValue = String(Math.round((player.position / duration) * 1000) || 0);
+    // Only touch the slider when its value actually changes.
+    if (ui.seek.value !== seekValue && !ui.seek.matches(':active')) ui.seek.value = seekValue;
     if (nowWall - uiAt > 100) {
       syncSeek();
       if (prefs.showChartStats) syncChartStats();

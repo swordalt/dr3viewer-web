@@ -127,13 +127,23 @@ function wrapLines(ctx, text, width, wrap) {
   return lines;
 }
 
-function drawText(ctx, t, rect, alphaMul) {
-  if (!t.text) return;
+// Text layout (font size after best fit, wrapped lines) depends only on the text settings, the
+// string and the rect, so it is measured once and reused on every repaint of the same text.
+const layoutCache = new Map();
+const LAYOUT_CACHE_MAX = 512;
+// Measurements change if a font finishes loading after they were taken.
+if (typeof document !== 'undefined' && document.fonts) {
+  document.fonts.addEventListener('loadingdone', () => layoutCache.clear());
+}
+
+function layoutText(ctx, t, rect, lineH) {
+  const key = `${t.font}|${t.style}|${t.size}|${t.lineSpacing}|${t.wrap ? 1 : 0}|` +
+    `${t.bestFit ? `${t.minSize}-${t.maxSize}` : ''}|${rect.w}|${rect.h}|${t.text}`;
+  let hit = layoutCache.get(key);
+  if (hit) return hit;
   let size = t.size;
-  let lines;
-  const lineH = (s) => s * (ASCENT + DESCENT) * t.lineSpacing;
   ctx.font = fontString(t, size);
-  lines = wrapLines(ctx, t.text, rect.w, t.wrap);
+  let lines = wrapLines(ctx, t.text, rect.w, t.wrap);
   if (t.bestFit) {
     // resizeTextForBestFit: the largest size in [min, max] whose layout fits the rect.
     const min = t.minSize || 10;
@@ -146,6 +156,17 @@ function drawText(ctx, t, rect, alphaMul) {
     ctx.font = fontString(t, size);
     lines = wrapLines(ctx, t.text, rect.w, t.wrap);
   }
+  hit = { size, lines, font: fontString(t, size) };
+  if (layoutCache.size >= LAYOUT_CACHE_MAX) layoutCache.delete(layoutCache.keys().next().value);
+  layoutCache.set(key, hit);
+  return hit;
+}
+
+function drawText(ctx, t, rect, alphaMul) {
+  if (!t.text) return;
+  const lineH = (s) => s * (ASCENT + DESCENT) * t.lineSpacing;
+  const { size, lines, font } = layoutText(ctx, t, rect, lineH);
+  ctx.font = font;
   const hAlign = t.align % 3; // 0 left, 1 center, 2 right
   const vAlign = Math.floor(t.align / 3); // 0 upper, 1 middle, 2 lower
   const blockH = lines.length * lineH(size) - (t.lineSpacing - 1) * size * (ASCENT + DESCENT);

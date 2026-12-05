@@ -7,8 +7,10 @@ export function evalKeys(keys, t) {
   if (t >= last[0]) return last[1];
   let i = 0;
   while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
-  const [t0, v0, , m0] = keys[i];
-  const [t1, v1, m1] = keys[i + 1];
+  const ka = keys[i];
+  const kb = keys[i + 1];
+  const t0 = ka[0], v0 = ka[1], m0 = ka[3];
+  const t1 = kb[0], v1 = kb[1], m1 = kb[2];
   const dt = t1 - t0;
   if (dt <= 0) return v1;
   if (!Number.isFinite(m0) || !Number.isFinite(m1)) return t < t1 ? v0 : v1; // stepped keys
@@ -30,35 +32,44 @@ function evalCurve(c, t, r) {
   }
 }
 
-function evalGradientKeys(g, t, out) {
-  const ch = (keys, idx) => {
-    if (!keys.length) return 1;
-    if (t <= keys[0][0]) return keys[0][idx];
-    for (let i = 0; i < keys.length - 1; i++) {
-      const [ta] = keys[i];
-      const [tb] = keys[i + 1];
-      if (t <= tb) {
-        if (g.fixed) return keys[i + 1][idx];
-        const k = tb > ta ? (t - ta) / (tb - ta) : 1;
-        return keys[i][idx] + (keys[i + 1][idx] - keys[i][idx]) * k;
-      }
+function gradientChannel(keys, idx, t, fixed) {
+  if (!keys.length) return 1;
+  if (t <= keys[0][0]) return keys[0][idx];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const ta = keys[i][0];
+    const tb = keys[i + 1][0];
+    if (t <= tb) {
+      if (fixed) return keys[i + 1][idx];
+      const k = tb > ta ? (t - ta) / (tb - ta) : 1;
+      return keys[i][idx] + (keys[i + 1][idx] - keys[i][idx]) * k;
     }
-    return keys[keys.length - 1][idx];
-  };
-  out[0] = ch(g.c, 1);
-  out[1] = ch(g.c, 2);
-  out[2] = ch(g.c, 3);
-  out[3] = ch(g.a, 1);
+  }
+  return keys[keys.length - 1][idx];
+}
+
+function evalGradientKeys(g, t, out) {
+  out[0] = gradientChannel(g.c, 1, t, g.fixed);
+  out[1] = gradientChannel(g.c, 2, t, g.fixed);
+  out[2] = gradientChannel(g.c, 3, t, g.fixed);
+  out[3] = gradientChannel(g.a, 1, t, g.fixed);
+  return out;
+}
+
+function copy4(src, out) {
+  out[0] = src[0]; out[1] = src[1]; out[2] = src[2]; out[3] = src[3];
   return out;
 }
 
 const tmpA = [0, 0, 0, 0];
+const QUAD = new Array(12).fill(0); // one quad's corners, filled per particle
+const LIFE_COLOR = [0, 0, 0, 0];
+const isAlive = (s) => s.alive;
 const tmpB = [0, 0, 0, 0];
 /** MinMaxGradient: 0 colour, 1 gradient, 2 random between two colours, 3 two gradients, 4 random colour. */
 function evalGradient(g, t, r, out) {
   if (!g) { out[0] = out[1] = out[2] = out[3] = 1; return out; }
   switch (g.s) {
-    case 0: out.splice(0, 4, ...g.max); return out;
+    case 0: return copy4(g.max, out);
     case 1: return evalGradientKeys(g.gmax, t, out);
     case 2: for (let i = 0; i < 4; i++) out[i] = g.min[i] + (g.max[i] - g.min[i]) * r; return out;
     case 3:
@@ -67,7 +78,7 @@ function evalGradient(g, t, r, out) {
       for (let i = 0; i < 4; i++) out[i] = tmpA[i] + (tmpB[i] - tmpA[i]) * r;
       return out;
     case 4: return evalGradientKeys(g.gmax, r, out);
-    default: out.splice(0, 4, ...g.max); return out;
+    default: return copy4(g.max, out);
   }
 }
 
@@ -165,14 +176,16 @@ class SystemInstance {
     if (this.time >= 0 && this.emitting) {
       const nt = Math.min(1, this.time / def.duration);
       // Bursts fire when the system clock passes their time (and repeat for their cycles).
-      def.emission.bursts.forEach((b, i) => {
+      const bursts = def.emission.bursts;
+      for (let i = 0; i < bursts.length; i++) {
+        const b = bursts[i];
         while (this.bursts[i] < Math.max(1, b.cycles)) {
           const at = b.time + this.bursts[i] * b.interval;
           if (this.time < at || at > def.duration) break;
           this.bursts[i]++;
           if (Math.random() <= b.probability) this.emit(Math.round(evalCurve(b.count, nt, Math.random())), systems);
         }
-      });
+      }
       this.rateAccum += evalCurve(def.emission.rate, nt, Math.random()) * Math.max(0, this.time - Math.max(0, prev));
       const whole = Math.floor(this.rateAccum);
       if (whole > 0) { this.rateAccum -= whole; this.emit(whole, systems); }
@@ -180,10 +193,14 @@ class SystemInstance {
 
     const lv = def.limitVelocity;
     const rot = def.rotationOverLifetime;
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
+    // Dead particles are dropped by compacting in place, which keeps the survivors' order.
+    const particles = this.particles;
+    let live = 0;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       p.age += dt * def.simulationSpeed;
-      if (p.age >= p.lifetime) { this.particles.splice(i, 1); continue; }
+      if (p.age >= p.lifetime) { p.dead = true; continue; }
+      particles[live++] = p;
       const a = p.age / p.lifetime;
       if (lv) {
         const limit = evalCurve(lv.magnitude, a, p.rLimit) * this.scale;
@@ -202,12 +219,20 @@ class SystemInstance {
       p.position[2] += p.velocity[2] * dt;
       if (rot) p.rotation += p.flip * evalCurve(rot.curve, a, p.rRot) * dt;
     }
-    for (let i = this.children.length - 1; i >= 0; i--) {
-      const c = this.children[i];
-      if (c.follow && this.particles.includes(c.follow)) c.origin = c.follow.position;
+    particles.length = live;
+    const children = this.children;
+    let anyGone = false;
+    for (let i = children.length - 1; i >= 0; i--) {
+      const c = children[i];
+      if (c.follow && !c.follow.dead) c.origin = c.follow.position;
       else c.follow = null;
       c.update(dt, systems);
-      if (!c.alive) this.children.splice(i, 1);
+      if (!c.alive) { c.gone = true; anyGone = true; }
+    }
+    if (anyGone) {
+      let k = 0;
+      for (let i = 0; i < children.length; i++) if (!children[i].gone) children[k++] = children[i];
+      children.length = k;
     }
   }
 }
@@ -238,9 +263,11 @@ void main() {
 class QuadBatch {
   constructor(material, renderOrder) {
     this.capacity = 0;
+    this.count = 0;
     this.geometry = new THREE.BufferGeometry();
     this.mesh = new THREE.Mesh(this.geometry, material);
     this.mesh.frustumCulled = false;
+    this.mesh.matrixAutoUpdate = false;
     this.mesh.renderOrder = renderOrder;
     this.grow(512);
   }
@@ -263,22 +290,43 @@ class QuadBatch {
 
   begin() { this.count = 0; }
 
-  /** corners: 4 points [x,y,z] (bottom-left, bottom-right, top-left, top-right); uv rect u0,v0,u1,v1. */
-  add(c, u0, v0, u1, v1, rgba) {
+  /**
+   * q: 12 numbers, 4 corners [x,y,z] (bottom-left, bottom-right, top-left, top-right); uv rect
+   * u0,v0,u1,v1; one colour for all four corners.
+   */
+  add(q, u0, v0, u1, v1, r, g, b, a) {
     if (this.count === this.capacity) {
       const old = { p: this.pos, u: this.uv, c: this.col };
       this.grow(this.capacity * 2);
       this.pos.set(old.p); this.uv.set(old.u); this.col.set(old.c);
     }
-    const q = this.count++;
-    for (let k = 0; k < 4; k++) this.pos.set(c[k], q * 12 + k * 3);
-    this.uv.set([u0, v0, u1, v0, u0, v1, u1, v1], q * 8);
-    for (let k = 0; k < 4; k++) this.col.set(rgba, q * 16 + k * 4);
+    const i = this.count++;
+    const pos = this.pos;
+    const po = i * 12;
+    for (let k = 0; k < 12; k++) pos[po + k] = q[k];
+    const uv = this.uv;
+    const uo = i * 8;
+    uv[uo] = u0; uv[uo + 1] = v0; uv[uo + 2] = u1; uv[uo + 3] = v0;
+    uv[uo + 4] = u0; uv[uo + 5] = v1; uv[uo + 6] = u1; uv[uo + 7] = v1;
+    const col = this.col;
+    const co = i * 16;
+    for (let k = 0; k < 16; k += 4) { col[co + k] = r; col[co + k + 1] = g; col[co + k + 2] = b; col[co + k + 3] = a; }
   }
 
   end() {
-    this.geometry.setDrawRange(0, this.count * 6);
-    for (const a of [this.posAttr, this.uvAttr, this.colAttr]) { a.clearUpdateRanges(); a.needsUpdate = true; }
+    const n = this.count;
+    this.geometry.setDrawRange(0, n * 6);
+    // An empty batch draws nothing, so there is nothing worth uploading (the usual case).
+    if (n === 0) return;
+    this.posAttr.clearUpdateRanges();
+    this.posAttr.addUpdateRange(0, n * 12);
+    this.posAttr.needsUpdate = true;
+    this.uvAttr.clearUpdateRanges();
+    this.uvAttr.addUpdateRange(0, n * 8);
+    this.uvAttr.needsUpdate = true;
+    this.colAttr.clearUpdateRanges();
+    this.colAttr.addUpdateRange(0, n * 16);
+    this.colAttr.needsUpdate = true;
   }
 }
 
@@ -303,14 +351,30 @@ export class HitEffects {
   }
 
   async load(manifest, baseUrl, loadImage) {
+    // Fetch every prefab and texture at once, then build the batches in the original order.
+    const entries = Object.entries(manifest.effects.prefabs);
+    const prefabs = await Promise.all(entries.map(async ([, file]) => (await fetch(`${baseUrl}${file}`)).json()));
+    // Only the first material of each name builds a batch, so only those textures are needed.
+    const images = new Map();
+    const seen = new Set();
+    for (const prefab of prefabs) {
+      for (const s of prefab.systems) {
+        const mat = s.renderer?.material;
+        if (!mat || seen.has(mat.name)) continue;
+        seen.add(mat.name);
+        if (!images.has(mat.texture)) images.set(mat.texture, loadImage(`${baseUrl}${mat.texture}`));
+      }
+    }
+    await Promise.all(images.values());
     const textures = new Map();
-    for (const [name, file] of Object.entries(manifest.effects.prefabs)) {
-      const prefab = await (await fetch(`${baseUrl}${file}`)).json();
+    for (let pi = 0; pi < entries.length; pi++) {
+      const name = entries[pi][0];
+      const prefab = prefabs[pi];
       this.prefabs.set(name, prefab);
       for (const s of prefab.systems) {
         const mat = s.renderer?.material;
         if (!mat || this.batches.has(mat.name)) continue;
-        if (!textures.has(mat.texture)) textures.set(mat.texture, particleTexture(await loadImage(`${baseUrl}${mat.texture}`)));
+        if (!textures.has(mat.texture)) textures.set(mat.texture, particleTexture(await images.get(mat.texture)));
         const material = new THREE.ShaderMaterial({
           uniforms: { map: { value: textures.get(mat.texture) }, tint: { value: new THREE.Vector4(...mat.tint) } },
           vertexShader: VERT,
@@ -358,116 +422,136 @@ export class HitEffects {
 
   update(dt) {
     if (dt <= 0) return;
-    for (let i = this.effects.length - 1; i >= 0; i--) {
-      const e = this.effects[i];
+    const effects = this.effects;
+    let anyDone = false;
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const e = effects[i];
       for (const s of e.systems) s.update(dt, e.prefab.systems);
-      if (!e.systems.some((s) => s.alive)) this.effects.splice(i, 1);
+      if (!e.systems.some(isAlive)) { e.done = true; anyDone = true; }
+    }
+    if (anyDone) {
+      let k = 0;
+      for (let i = 0; i < effects.length; i++) if (!effects[i].done) effects[k++] = effects[i];
+      effects.length = k;
     }
   }
 
   /** Builds this frame's quads. `cam` is the Unity-space camera (position + rotation matrix). */
   draw(cam) {
     for (const b of this.batches.values()) b.begin();
-    const right = cam.right;
-    const up = cam.up;
-    const fwd = cam.forward;
-    const tanHalf = Math.tan((cam.fov * DEG) / 2);
-    const corners = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
-    const color = [0, 0, 0, 0];
-    const lifeColor = [0, 0, 0, 0];
-    const visit = (inst) => {
-      const def = inst.def;
-      const r = def.renderer;
-      if (r?.material) {
-        const batch = this.batches.get(r.material.name);
-        const ts = def.textureSheet;
-        for (const p of inst.particles) {
-          const a = p.age / p.lifetime;
-          // Size over lifetime. With "separate axes" the width follows the X curve and the height
-          // the Y curve (the flick effects' line is drawn this way); otherwise one curve for both.
-          const sol = def.sizeOverLifetime;
-          let sizeX = p.startSize * (sol ? evalCurve(sol.curve, a, p.rSize) : 1);
-          let sizeY = sol && sol.separateAxes ? p.startSize * evalCurve(sol.y, a, p.rSize) : sizeX;
-          // Renderer min/max particle size: a fraction of the viewport height at this distance,
-          // applied to the particle's larger side so its proportions are kept.
-          const dx = p.position[0] - cam.position[0];
-          const dy = p.position[1] - cam.position[1];
-          const dz = p.position[2] - cam.position[2];
-          const depth = dx * fwd[0] + dy * fwd[1] + dz * fwd[2];
-          if (depth <= 0.01) continue;
-          const viewH = 2 * depth * tanHalf;
-          const largest = Math.max(Math.abs(sizeX), Math.abs(sizeY));
-          if (largest <= 0) continue;
-          const clamped = Math.max(r.minSize * viewH, Math.min(largest, r.maxSize * viewH));
-          sizeX *= clamped / largest;
-          sizeY *= clamped / largest;
-          const size = sizeX;
-
-          color.splice(0, 4, ...p.startColor);
-          if (def.colorOverLifetime) {
-            evalGradient(def.colorOverLifetime, a, p.rCol, lifeColor);
-            for (let k = 0; k < 4; k++) color[k] *= lifeColor[k];
-          }
-
-          // Texture sheet: frame from frameOverTime (over `cycles` repeats), rows top to bottom.
-          let u0 = 0, v0 = 0, u1 = 1, v1 = 1;
-          if (ts) {
-            const singleRow = ts.animationType === 1;
-            const frames = singleRow ? ts.tilesX : ts.tilesX * ts.tilesY;
-            const cyc = (a * (ts.cycles || 1)) % 1;
-            let f = Math.floor(evalCurve(ts.frameOverTime, cyc, p.rFrame) * frames + evalCurve(ts.startFrame, 0, p.rStartFrame));
-            f = Math.max(0, Math.min(frames - 1, f));
-            const col = f % ts.tilesX;
-            const row = singleRow ? (ts.randomRow ? p.row : ts.rowIndex) : Math.floor(f / ts.tilesX);
-            u0 = col / ts.tilesX; u1 = (col + 1) / ts.tilesX;
-            v1 = 1 - row / ts.tilesY; v0 = 1 - (row + 1) / ts.tilesY;
-          }
-
-          const half = size / 2;
-          const px = p.position[0];
-          const py = p.position[1];
-          const pz = p.position[2];
-          if (r.mode === 1) {
-            // Stretched billboard: long axis along the velocity, width facing the camera.
-            const v = p.velocity;
-            const speed = Math.hypot(v[0], v[1], v[2]);
-            const dir = speed > 1e-5 ? [v[0] / speed, v[1] / speed, v[2] / speed] : up;
-            let side = [dir[1] * fwd[2] - dir[2] * fwd[1], dir[2] * fwd[0] - dir[0] * fwd[2], dir[0] * fwd[1] - dir[1] * fwd[0]];
-            const sl = Math.hypot(side[0], side[1], side[2]) || 1;
-            side = side.map((s) => (s / sl) * half);
-            const len = size * r.lengthScale + speed * r.velocityScale;
-            const back = [px - dir[0] * len, py - dir[1] * len, pz - dir[2] * len];
-            // The quad trails behind the particle: its head is at the particle's position.
-            corners[0] = [back[0] - side[0], back[1] - side[1], back[2] - side[2]];
-            corners[1] = [back[0] + side[0], back[1] + side[1], back[2] + side[2]];
-            corners[2] = [px - side[0], py - side[1], pz - side[2]];
-            corners[3] = [px + side[0], py + side[1], pz + side[2]];
-            // Stretched particles take the texture sideways (u along the length).
-            batch.add([corners[0], corners[2], corners[1], corners[3]], u0, v0, u1, v1, color);
-            continue;
-          }
-          // Billboard: a sizeX x sizeY rectangle (shifted by the renderer pivot, in particle space)
-          // rotated clockwise on screen by the particle's rotation.
-          const c = Math.cos(p.rotation);
-          const s = Math.sin(p.rotation);
-          const hx = sizeX / 2;
-          const hy = sizeY / 2;
-          const cx = -r.pivot[0] * sizeX;
-          const cy = -r.pivot[1] * sizeY;
-          const off = [[cx - hx, cy - hy], [cx + hx, cy - hy], [cx - hx, cy + hy], [cx + hx, cy + hy]];
-          for (let k = 0; k < 4; k++) {
-            const [ox, oy] = off[k];
-            const rx = ox * c + oy * s;
-            const ry = -ox * s + oy * c;
-            corners[k] = [px + right[0] * rx + up[0] * ry, py + right[1] * rx + up[1] * ry, pz + right[2] * rx + up[2] * ry];
-          }
-          batch.add(corners, u0, v0, u1, v1, color);
-        }
-      }
-      for (const child of inst.children) visit(child);
-    };
-    for (const e of this.effects) for (const s of e.systems) visit(s);
+    if (this.effects.length) {
+      const tanHalf = Math.tan((cam.fov * DEG) / 2);
+      for (const e of this.effects) for (const s of e.systems) this.drawSystem(s, cam, tanHalf);
+    }
     for (const b of this.batches.values()) b.end();
+  }
+
+  drawSystem(inst, cam, tanHalf) {
+    const def = inst.def;
+    const r = def.renderer;
+    if (r?.material && inst.particles.length) {
+      const right = cam.right;
+      const up = cam.up;
+      const fwd = cam.forward;
+      const cpos = cam.position;
+      const batch = this.batches.get(r.material.name);
+      const ts = def.textureSheet;
+      const sol = def.sizeOverLifetime;
+      const col = def.colorOverLifetime;
+      const Q = QUAD;
+      const lifeColor = LIFE_COLOR;
+      for (const p of inst.particles) {
+        const a = p.age / p.lifetime;
+        // Size over lifetime. With "separate axes" the width follows the X curve and the height
+        // the Y curve (the flick effects' line is drawn this way); otherwise one curve for both.
+        let sizeX = p.startSize * (sol ? evalCurve(sol.curve, a, p.rSize) : 1);
+        let sizeY = sol && sol.separateAxes ? p.startSize * evalCurve(sol.y, a, p.rSize) : sizeX;
+        // Renderer min/max particle size: a fraction of the viewport height at this distance,
+        // applied to the particle's larger side so its proportions are kept.
+        const px = p.position[0];
+        const py = p.position[1];
+        const pz = p.position[2];
+        const dx = px - cpos[0];
+        const dy = py - cpos[1];
+        const dz = pz - cpos[2];
+        const depth = dx * fwd[0] + dy * fwd[1] + dz * fwd[2];
+        if (depth <= 0.01) continue;
+        const viewH = 2 * depth * tanHalf;
+        const largest = Math.max(Math.abs(sizeX), Math.abs(sizeY));
+        if (largest <= 0) continue;
+        const clamped = Math.max(r.minSize * viewH, Math.min(largest, r.maxSize * viewH));
+        sizeX *= clamped / largest;
+        sizeY *= clamped / largest;
+        const size = sizeX;
+
+        const sc = p.startColor;
+        let cr = sc[0], cg = sc[1], cb = sc[2], ca = sc[3];
+        if (col) {
+          evalGradient(col, a, p.rCol, lifeColor);
+          cr *= lifeColor[0]; cg *= lifeColor[1]; cb *= lifeColor[2]; ca *= lifeColor[3];
+        }
+
+        // Texture sheet: frame from frameOverTime (over `cycles` repeats), rows top to bottom.
+        let u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+        if (ts) {
+          const singleRow = ts.animationType === 1;
+          const frames = singleRow ? ts.tilesX : ts.tilesX * ts.tilesY;
+          const cyc = (a * (ts.cycles || 1)) % 1;
+          let f = Math.floor(evalCurve(ts.frameOverTime, cyc, p.rFrame) * frames + evalCurve(ts.startFrame, 0, p.rStartFrame));
+          f = Math.max(0, Math.min(frames - 1, f));
+          const column = f % ts.tilesX;
+          const row = singleRow ? (ts.randomRow ? p.row : ts.rowIndex) : Math.floor(f / ts.tilesX);
+          u0 = column / ts.tilesX; u1 = (column + 1) / ts.tilesX;
+          v1 = 1 - row / ts.tilesY; v0 = 1 - (row + 1) / ts.tilesY;
+        }
+
+        const half = size / 2;
+        if (r.mode === 1) {
+          // Stretched billboard: long axis along the velocity, width facing the camera.
+          const v = p.velocity;
+          const speed = Math.hypot(v[0], v[1], v[2]);
+          let d0, d1, d2;
+          if (speed > 1e-5) { d0 = v[0] / speed; d1 = v[1] / speed; d2 = v[2] / speed; }
+          else { d0 = up[0]; d1 = up[1]; d2 = up[2]; }
+          let s0 = d1 * fwd[2] - d2 * fwd[1];
+          let s1 = d2 * fwd[0] - d0 * fwd[2];
+          let s2 = d0 * fwd[1] - d1 * fwd[0];
+          const sl = Math.hypot(s0, s1, s2) || 1;
+          s0 = (s0 / sl) * half; s1 = (s1 / sl) * half; s2 = (s2 / sl) * half;
+          const len = size * r.lengthScale + speed * r.velocityScale;
+          const b0 = px - d0 * len, b1 = py - d1 * len, b2 = pz - d2 * len;
+          // The quad trails behind the particle: its head is at the particle's position.
+          // Stretched particles take the texture sideways (u along the length), so the corners
+          // go back-left, head-left, back-right, head-right.
+          Q[0] = b0 - s0; Q[1] = b1 - s1; Q[2] = b2 - s2;
+          Q[3] = px - s0; Q[4] = py - s1; Q[5] = pz - s2;
+          Q[6] = b0 + s0; Q[7] = b1 + s1; Q[8] = b2 + s2;
+          Q[9] = px + s0; Q[10] = py + s1; Q[11] = pz + s2;
+          batch.add(Q, u0, v0, u1, v1, cr, cg, cb, ca);
+          continue;
+        }
+        // Billboard: a sizeX x sizeY rectangle (shifted by the renderer pivot, in particle space)
+        // rotated clockwise on screen by the particle's rotation.
+        const c = Math.cos(p.rotation);
+        const s = Math.sin(p.rotation);
+        const hx = sizeX / 2;
+        const hy = sizeY / 2;
+        const ox0 = -r.pivot[0] * sizeX;
+        const oy0 = -r.pivot[1] * sizeY;
+        for (let k = 0; k < 4; k++) {
+          const ox = (k & 1) ? ox0 + hx : ox0 - hx;
+          const oy = (k & 2) ? oy0 + hy : oy0 - hy;
+          const rx = ox * c + oy * s;
+          const ry = -ox * s + oy * c;
+          const o = k * 3;
+          Q[o] = px + right[0] * rx + up[0] * ry;
+          Q[o + 1] = py + right[1] * rx + up[1] * ry;
+          Q[o + 2] = pz + right[2] * rx + up[2] * ry;
+        }
+        batch.add(Q, u0, v0, u1, v1, cr, cg, cb, ca);
+      }
+    }
+    for (const child of inst.children) this.drawSystem(child, cam, tanHalf);
   }
 
   get particleCount() {
@@ -490,8 +574,11 @@ export class JudgeSprites {
   async load(judge, baseUrl, loadImage) {
     this.judge = judge;
     this.kinds = new Map();
-    for (const [name, meta] of Object.entries(judge.sprites)) {
-      const tex = new THREE.Texture(await loadImage(`${baseUrl}${meta.file}`));
+    const entries = Object.entries(judge.sprites);
+    const images = await Promise.all(entries.map(([, meta]) => loadImage(`${baseUrl}${meta.file}`)));
+    for (let i = 0; i < entries.length; i++) {
+      const [name, meta] = entries[i];
+      const tex = new THREE.Texture(images[i]);
       tex.colorSpace = THREE.NoColorSpace;
       tex.generateMipmaps = false;
       tex.minFilter = THREE.LinearFilter;
@@ -514,10 +601,14 @@ export class JudgeSprites {
   }
 
   update(dt) {
-    for (let i = this.items.length - 1; i >= 0; i--) {
-      this.items[i].t += dt;
-      if (this.items[i].t > this.judge.lifetime) this.items.splice(i, 1);
+    const items = this.items;
+    let k = 0;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      it.t += dt;
+      if (it.t <= this.judge.lifetime) items[k++] = it;
     }
+    items.length = k;
   }
 
   draw() {
@@ -531,7 +622,12 @@ export class JudgeSprites {
       const x0 = it.x - w * meta.pivot[0];
       const y0 = y - h * meta.pivot[1];
       // Upright in the XY plane at z = 0, facing the camera like every unrotated sprite.
-      batch.add([[x0, y0, 0], [x0 + w, y0, 0], [x0, y0 + h, 0], [x0 + w, y0 + h, 0]], 0, 0, 1, 1, [1, 1, 1, alpha]);
+      const Q = QUAD;
+      Q[0] = x0; Q[1] = y0; Q[2] = 0;
+      Q[3] = x0 + w; Q[4] = y0; Q[5] = 0;
+      Q[6] = x0; Q[7] = y0 + h; Q[8] = 0;
+      Q[9] = x0 + w; Q[10] = y0 + h; Q[11] = 0;
+      batch.add(Q, 0, 0, 1, 1, 1, 1, 1, alpha);
     }
     for (const { batch } of this.kinds.values()) batch.end();
   }
