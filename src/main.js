@@ -604,18 +604,31 @@ async function main() {
   resize();
 
   // --- frame loop ---
+  // While the tab is hidden requestAnimationFrame stops but the song keeps playing, so the clock
+  // has jumped far ahead by the time it comes back. A stepped frame can only advance by dt's 100ms
+  // clamp, so anything larger is a jump: re-seek instead of stepping, or the playfield would release
+  // every note skipped over in one frame and pile all their effects on the judge line at once.
+  const MAX_STEP_MS = 250;
   let last = performance.now();
   let uiAt = last;
   let frames = 0;
   let cpuMs = 0;
   let statsAt = last;
+  let prevSongMs = player.position * 1000;
   function frame(nowWall) {
     const dt = Math.min(0.1, (nowWall - last) / 1000);
     last = nowWall;
     const t0 = performance.now();
     const duration = player.duration || 1;
-    playfield.update(player.position * 1000, dt);
-    hud.update(player.position * 1000, dt, player.position / duration);
+    const songMs = player.position * 1000;
+    if (songMs > prevSongMs + MAX_STEP_MS) {
+      clearEffects();
+      playfield.seek(songMs);
+    } else {
+      playfield.update(songMs, dt);
+    }
+    prevSongMs = songMs;
+    hud.update(songMs, dt, player.position / duration);
     renderer.setSpectrum(spectrum.update(player.music, player.hitsoundsEnabled ? player.fx : null,
       player.playing ? player.position : null, dt, player.musicGain.gain.value));
     // Effects run on game time: frozen while paused, like the rest of the scene.
