@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DR3Viewer Web</title>
+    <!-- Start the biggest downloads while the script is still loading (main.js asks for the same URLs). -->
+    <link rel="preload" href="/assets/manifest.json" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/hud.json" as="fetch" crossorigin />
+    <link rel="preload" href="/assets/world/nebula.webp" as="image" />
     <style>
       :root { color-scheme: dark; --fg: #e8ecf4; --muted: #9aa4b8; --panel: rgba(8, 10, 18, 0.72); --accent: #5ab0ff; }
       * { box-sizing: border-box; }
@@ -101,6 +105,8 @@
       #overlay.hidden { display: none; }
       #overlay .msg { font-size: 20px; font-weight: 600; }
       #overlay .sub { color: var(--muted); margin-top: 6px; }
+      #overlay .log { margin: 12px auto 0; min-width: 300px; text-align: left; color: var(--muted); font: 11px/1.5 ui-monospace, monospace; white-space: pre; }
+      #overlay .log[hidden] { display: none; }
       #overlay.error { cursor: default; }
       #overlay.error .msg { color: #ff8080; }
       #overlay.error .sub { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; max-width: 900px; text-align: left; }
@@ -239,7 +245,7 @@
         </label>
       </section>
     </div>
-    <div id="overlay"><div><div class="msg">Loading…</div><div class="sub"></div></div></div>
+    <div id="overlay"><div><div class="msg">Loading…</div><div class="sub"></div><pre class="log" aria-live="polite" hidden></pre></div></div>
     <div id="importer" class="hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
       <div class="card">
         <div id="importPick" class="step">

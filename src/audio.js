@@ -36,7 +36,8 @@ export class SongPlayer {
 
   async loadSoundEffects(urls) {
     const decode = async (url) => this.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
-    this.se = { hit: await decode(urls.hit), flick: await decode(urls.flick) };
+    const [hit, flick] = await Promise.all([decode(urls.hit), decode(urls.flick)]);
+    this.se = { hit, flick };
   }
 
   /** ProcessMusic for one chart: builds the hitsound track. Call while stopped or it restarts playback. */

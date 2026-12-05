@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadImage } from './ui-canvas.js';
 
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
 
@@ -9,14 +10,8 @@ const _pos = new THREE.Vector3();
 const _one = new THREE.Vector3(1, 1, 1);
 const _unity = new THREE.Matrix4();
 
-function loadImage(url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`failed to load ${url}`));
-    img.src = url;
-  });
-}
+// The world sprites buildStaticSet draws (the manifest also lists ones nothing here uses).
+const WORLD_USED = ['background', 'hanteiline', 'beam', 'hpbar', 'spectrum', 'nebula'];
 
 function makeTexture(image) {
   const tex = image instanceof HTMLCanvasElement ? new THREE.CanvasTexture(image) : new THREE.Texture(image);
@@ -225,7 +220,7 @@ export class SceneRenderer {
       all(manifest.notes),
       all(manifest.arrors),
       Promise.all(manifest.tails.map((e) => loadImage(url(e)))),
-      all(manifest.world),
+      all(Object.fromEntries(Object.entries(manifest.world).filter(([k]) => WORLD_USED.includes(k)))),
     ]);
     const noteEntries = [];
     for (const { k, e, img } of notes) noteEntries.push({ key: `n${k}`, img, meta: e });
@@ -368,6 +363,34 @@ export class SceneRenderer {
     this.spectrumLevels = new Float32Array(31);
     this.spectrumU = [0, 1 / 3, 2 / 3, 1];
     this.spectrumZ = [0, 0, 0, 0];
+  }
+
+  /**
+   * Uploads every texture and compiles every shader now, so the first rendered frame does not
+   * stall on them. Purely a head start: rendering is the same without it.
+   */
+  async warmUp() {
+    const gl = this.gl;
+    const seen = new Set();
+    for (const scene of [this.bgScene, this.meshScene, this.mainScene]) {
+      scene.traverse((o) => {
+        const m = o.material;
+        const t = m && (m.map ?? m.uniforms?.map?.value);
+        if (t && !seen.has(t)) {
+          seen.add(t);
+          gl.initTexture(t);
+        }
+      });
+    }
+    try {
+      await Promise.all([
+        gl.compileAsync(this.bgScene, this.bgCamera),
+        gl.compileAsync(this.meshScene, this.camera),
+        gl.compileAsync(this.mainScene, this.camera),
+      ]);
+    } catch (e) {
+      console.warn('Shader warm-up failed; shaders will compile on first use instead.', e);
+    }
   }
 
   setSpectrum(levels) {

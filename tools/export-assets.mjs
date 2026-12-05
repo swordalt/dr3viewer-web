@@ -11,6 +11,7 @@
 //
 // It only ever reads the Unity Assets folder; nothing in the Unity project is modified.
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -124,6 +125,31 @@ for (const mat of TAIL_MATERIALS) {
 for (const [key, rel] of Object.entries(WORLD_SPRITES)) {
   manifest.world[key] = exportSprite(rel, `world/${key}.png`);
 }
+
+// The nebula backdrop is a 4096x4096 PNG (~7.5 MB), most of the viewer's download. Lossless WebP
+// keeps every pixel and is about a third smaller. Needs ffmpeg (with libwebp) on the PATH; the
+// result is decoded again and compared with the PNG, and the PNG is kept if anything differs.
+function losslessWebp(key) {
+  const png = path.join(outDir, `world/${key}.png`);
+  const webp = path.join(outDir, `world/${key}.webp`);
+  const run = (args) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...args], { maxBuffer: 1 << 30 });
+  const raw = (file) => run(['-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']);
+  const enc = run(['-i', png, '-c:v', 'libwebp', '-lossless', '1', '-compression_level', '6', '-q:v', '100', webp]);
+  if (enc.error || enc.status !== 0) {
+    console.warn(`export-assets: ffmpeg not available or failed; keeping world/${key}.png`);
+    return;
+  }
+  const a = raw(png);
+  const b = raw(webp);
+  if (a.status !== 0 || b.status !== 0 || !a.stdout.length || !a.stdout.equals(b.stdout)) {
+    console.warn(`export-assets: WebP of world/${key}.png is not pixel-identical; keeping the PNG`);
+    fs.rmSync(webp, { force: true });
+    return;
+  }
+  fs.rmSync(png);
+  manifest.world[key].file = `world/${key}.webp`;
+}
+losslessWebp('nebula');
 
 // --- HUD: the world-space panels and the combo counter ---
 const HUD_CANVASES = ['CanvasSongData', 'CanvasProgramInfo', 'CanvasPause', 'CanvasScoreData', 'CanvasCombo'];

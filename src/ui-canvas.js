@@ -4,11 +4,19 @@ const REFERENCE_PPU = 100; // Canvas.referencePixelsPerUnit default
 const ASCENT = 0.905;
 const DESCENT = 0.212;
 
+let imageObserver = null;
+/** Receives (url, done) for every image loadImage starts (done = false) and settles (done = true). */
+export function observeImageLoads(fn) {
+  imageObserver = fn;
+}
+
 export function loadImage(url) {
+  const observer = imageObserver;
+  observer?.(url, false);
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`failed to load ${url}`));
+    img.onload = () => { observer?.(url, true); resolve(img); };
+    img.onerror = () => { observer?.(url, true); reject(new Error(`failed to load ${url}`)); };
     img.src = url;
   });
 }

@@ -791,7 +791,7 @@
       ]
     },
     "nebula": {
-      "file": "world/nebula.png",
+      "file": "world/nebula.webp",
       "width": 4096,
       "height": 4096,
       "ppu": 100,

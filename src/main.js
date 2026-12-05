@@ -7,6 +7,7 @@ import { Spectrum } from './spectrum.js';
 import { Hud, tierColor } from './hud.js';
 import { loadImage } from './ui-canvas.js';
 import { HitEffects, JudgeSprites } from './particles.js';
+import { LoadLog } from './load-log.js';
 
 // ?bundle=<url> skips the import screen entirely
 
@@ -93,17 +94,22 @@ async function main() {
   const hitEffects = new HitEffects(renderer.mainRoot);
   const judgeSprites = new JudgeSprites(renderer.mainRoot);
   const player = new SongPlayer();
-  const [manifest, hudLayout] = await Promise.all([
-    fetch('assets/manifest.json').then((r) => r.json()),
-    fetch('assets/hud.json').then((r) => r.json()),
-  ]);
+  // Everything loads in parallel; the log under "Loading…" shows what is still on its way.
+  const log = new LoadLog(ui.overlay.querySelector('.log'));
+  const json = (url) => fetch(url).then((r) => r.json());
+  const [manifest, hudLayout] = await log.step('Asset manifest and HUD layout',
+    Promise.all([json('assets/manifest.json'), json('assets/hud.json')]));
+  let placeholderCover = null;
   await Promise.all([
-    renderer.load(manifest, 'assets/'),
-    hud.load(hudLayout, manifest, 'assets/'),
-    player.loadSoundEffects({ hit: `assets/${manifest.se.hit}`, flick: `assets/${manifest.se.flick}` }),
-    hitEffects.load(manifest, 'assets/', loadImage),
-    judgeSprites.load(manifest.judge, 'assets/', loadImage),
+    log.step('Notes, tails and stage', renderer.load(manifest, 'assets/')),
+    log.step('HUD panels', hud.load(hudLayout, manifest, 'assets/')),
+    log.step('Sound effects', player.loadSoundEffects({ hit: `assets/${manifest.se.hit}`, flick: `assets/${manifest.se.flick}` })),
+    log.step('Hit effects', hitEffects.load(manifest, 'assets/', loadImage)),
+    log.step('Judgement sprites', judgeSprites.load(manifest.judge, 'assets/', loadImage)),
+    log.step('Placeholder jacket', loadImage(`assets/${manifest.placeholderCover}`).then((img) => { placeholderCover = img; }, () => {})),
   ]);
+  await log.step('Uploading textures and compiling shaders', renderer.warmUp());
+  log.finish();
   // Judge() under autoplay: every note is a PERFECT-J, so it shows the PERFECT-J sprite (no
   // FAST/SLOW) and spawns the hit effect for its kind, fake notes included.
   const onJudge = (note, x) => {
@@ -112,7 +118,6 @@ async function main() {
   };
   const clearEffects = () => { hitEffects.clear(); judgeSprites.clear(); };
   const spectrum = new Spectrum(player.ctx.sampleRate);
-  const placeholderCover = await loadImage(`assets/${manifest.placeholderCover}`).catch(() => null);
 
   const settings = { ...DEFAULTS };
   const prefs = loadPrefs();
