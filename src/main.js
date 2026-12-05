@@ -13,6 +13,7 @@ import { HitEffects, JudgeSprites } from './particles.js';
 const $ = (id) => document.getElementById(id);
 const ui = {
   canvas: $('view'), play: $('play'), time: $('time'), seek: $('seek'), settings: $('settings'),
+  bottom: $('bottom'), hideBar: $('hideBar'),
   overlay: $('overlay'), settingsPanel: $('settingsPanel'),
   edit: $('edit'), editPanel: $('editPanel'), editTitle: $('editTitle'), editArtist: $('editArtist'),
   editJacket: $('editJacket'), editJacketPreview: $('editJacketPreview'), editJacketFile: $('editJacketFile'),
@@ -35,7 +36,7 @@ function showOverlay(msg, sub = '', isError = false) {
 }
 const hideOverlay = () => ui.overlay.classList.add('hidden');
 
-const PLAY_HINT = '[Space] = play/pause | [<>] = seek 5s';
+const PLAY_HINT = '[Space] = play/pause | [<>] = seek 5s | scroll = seek';
 const fmt = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
 // A chart with no notes, so the stage renders behind the import screen before anything is loaded.
@@ -472,6 +473,58 @@ async function main() {
       p.button.focus();
     }
   });
+
+  // --- hiding the control bar: mouse inactivity, or the hide button. Any mouse move brings it back. ---
+  const IDLE_MS = 2600;
+  let idleTimer = 0;
+  let lastPointer = null;
+  // While a popup is open, the pointer is over the bar, or something in it has focus, idling must not hide it.
+  const barPinned = () => !ui.importer.classList.contains('hidden')
+    || Boolean(openPopup())
+    || ui.bottom.matches(':hover')
+    || ui.bottom.contains(document.activeElement);
+  function hideBar() {
+    clearTimeout(idleTimer);
+    idleTimer = 0;
+    if (ui.bottom.contains(document.activeElement)) document.activeElement.blur();
+    ui.bottom.classList.add('ui-hidden');
+    document.body.classList.add('cursor-hidden');
+  }
+  function showBar() {
+    ui.bottom.classList.remove('ui-hidden');
+    document.body.classList.remove('cursor-hidden');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => (barPinned() ? showBar() : hideBar()), IDLE_MS);
+  }
+  ui.hideBar.addEventListener('click', () => {
+    ui.hideBar.blur();
+    hideBar();
+  });
+  // A click on the hide button can fire a pointermove with no real movement; only a moved mouse reveals the bar.
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse' && lastPointer
+      && Math.abs(e.clientX - lastPointer.x) < 2 && Math.abs(e.clientY - lastPointer.y) < 2) return;
+    lastPointer = { x: e.clientX, y: e.clientY };
+    showBar();
+  });
+  window.addEventListener('pointerdown', () => showBar(), true);
+  window.addEventListener('keydown', () => showBar(), true);
+  showBar();
+
+  // --- scroll to navigate: the wheel seeks through the song (up = forward) ---
+  const WHEEL_SECONDS = 0.5;
+  window.addEventListener('wheel', (e) => {
+    if (!bundle || !ui.importer.classList.contains('hidden')) return;
+    if (e.target instanceof Element && e.target.closest('.popup, #importer, #bottom')) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+    const notches = (e.deltaY * unit) / 100;
+    if (!notches) return;
+    clearEffects();
+    player.seek(player.position - notches * WHEEL_SECONDS);
+    playfield.seek(player.position * 1000);
+    syncSeek();
+  }, { passive: false });
 
   // --- edit song info (this session only; the bundle file is not changed) ---
   const showSongInfo = () => {
