@@ -23,7 +23,8 @@ const ui = {
   setupArtist: $('setupArtist'), setupTierRow: $('setupTierRow'), setupTiers: $('setupTiers'),
   setupBack: $('setupBack'), setupStart: $('setupStart'),
   setSpeed: $('setSpeed'), setSpeedValue: $('setSpeedValue'), setEffects: $('setEffects'),
-  setHitsounds: $('setHitsounds'), setHitsoundsValue: $('setHitsoundsValue'), setStats: $('setStats'), stats: $('stats'), setArrowSize: $('setArrowSize'), setArrowOpacity: $('setArrowOpacity'),
+  setHitsounds: $('setHitsounds'), setHitsoundsValue: $('setHitsoundsValue'), setStats: $('setStats'), stats: $('stats'),
+  setChartStats: $('setChartStats'), chartStats: $('chartStats'), setArrowSize: $('setArrowSize'), setArrowOpacity: $('setArrowOpacity'),
   importer: $('importer'), importFile: $('importFile'), importError: $('importError'),
   importStatus: $('importStatus'), importClose: $('importClose'),
 };
@@ -50,6 +51,7 @@ const PREF_DEFAULTS = {
   hitEffects: true,
   hitsoundVolume: 50, // percent; 50 is the game's own mix
   showStats: false, // fps / draw-call readout, top right
+  showChartStats: false, // distance / BPM / scroll-speed readout, top left
 };
 
 /** Saved preferences, clamped to their ranges; storage may be unavailable, so fall back to the defaults. */
@@ -71,6 +73,7 @@ function loadPrefs() {
     hitEffects: typeof saved.hitEffects === 'boolean' ? saved.hitEffects : PREF_DEFAULTS.hitEffects,
     hitsoundVolume: num(saved.hitsoundVolume, 0, 100, 1, PREF_DEFAULTS.hitsoundVolume),
     showStats: typeof saved.showStats === 'boolean' ? saved.showStats : PREF_DEFAULTS.showStats,
+    showChartStats: typeof saved.showChartStats === 'boolean' ? saved.showChartStats : PREF_DEFAULTS.showChartStats,
   };
 }
 
@@ -401,6 +404,28 @@ async function main() {
     ui.seek.style.setProperty('--progress', `${ui.seek.value / 10}%`);
     ui.time.textContent = `${fmt(player.position)} / ${fmt(player.duration || 0)}`;
   };
+  // The chart's own numbers at the current time. #BPM/#SC are keyed by chart beat position, both
+  // lists are sorted, and each value holds until the next entry, so the last one already reached wins.
+  const syncChartStats = () => {
+    const chart = playfield.chart;
+    const nowMs = player.position * 1000;
+    let bpm = chart.bpms[0]?.bpm ?? 0;
+    for (const b of chart.bpms) {
+      if (chart.timeOf(b.time) > nowMs) break;
+      bpm = b.bpm;
+    }
+    let sc = chart.scs[0]?.sc ?? 1; // no #SC at all means a flat 1x
+    for (const c of chart.scs) {
+      if (chart.timeOf(c.sci) > nowMs) break;
+      sc = c.sc;
+    }
+    ui.chartStats.textContent = [
+      `distance  ${playfield.distance.toFixed(1)}`,
+      `bpm       ${(+bpm.toFixed(3)).toString()}`,
+      `speed     ${sc.toFixed(2)}x`,
+    ].join('\n');
+  };
+
   const togglePlay = async () => {
     if (!bundle) return;
     if (player.playing) player.pause();
@@ -437,6 +462,8 @@ async function main() {
     ui.setHitsoundsValue.textContent = `${prefs.hitsoundVolume}%`;
     ui.setStats.checked = prefs.showStats;
     ui.stats.hidden = !prefs.showStats;
+    ui.setChartStats.checked = prefs.showChartStats;
+    ui.chartStats.hidden = !prefs.showChartStats;
     savePrefs(prefs);
   };
   ui.setSpeed.addEventListener('input', () => { prefs.scrollSpeed = parseFloat(ui.setSpeed.value); applyPrefs(); });
@@ -445,6 +472,7 @@ async function main() {
   ui.setEffects.addEventListener('change', () => { prefs.hitEffects = ui.setEffects.checked; applyPrefs(); });
   ui.setHitsounds.addEventListener('input', () => { prefs.hitsoundVolume = parseInt(ui.setHitsounds.value, 10); applyPrefs(); });
   ui.setStats.addEventListener('change', () => { prefs.showStats = ui.setStats.checked; applyPrefs(); });
+  ui.setChartStats.addEventListener('change', () => { prefs.showChartStats = ui.setChartStats.checked; applyPrefs(); });
   applyPrefs();
 
   // --- popups (settings, edit song info): one open at a time ---
@@ -642,6 +670,7 @@ async function main() {
     if (!ui.seek.matches(':active')) ui.seek.value = String(Math.round((player.position / duration) * 1000) || 0);
     if (nowWall - uiAt > 100) {
       syncSeek();
+      if (prefs.showChartStats) syncChartStats();
       syncPlayButton(); // catches the song ending on its own
       uiAt = nowWall;
     }

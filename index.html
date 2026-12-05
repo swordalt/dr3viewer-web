@@ -45,10 +45,12 @@
       #settings svg { transition: transform 0.2s; }
       @media (max-width: 480px) { #bottom { gap: 8px; padding: 24px 10px 8px; } }
 
-      #stats { position: fixed; top: 10px; right: 12px; z-index: 2; padding: 6px 9px; border-radius: 6px; pointer-events: none;
+      #stats, #chartStats { position: fixed; top: 10px; z-index: 2; padding: 6px 9px; border-radius: 6px; pointer-events: none;
         background: rgba(0, 0, 0, 0.55); font: 11px/1.45 ui-monospace, monospace; font-variant-numeric: tabular-nums;
-        color: var(--muted); white-space: pre; text-align: right; }
-      #stats[hidden] { display: none; }
+        color: var(--muted); white-space: pre; }
+      #stats { right: 12px; text-align: right; }
+      #chartStats { left: 12px; text-align: left; }
+      #stats[hidden], #chartStats[hidden] { display: none; }
       .popup { position: fixed; right: 14px; bottom: 62px; z-index: 3; width: min(300px, calc(100vw - 28px)); padding: 6px 16px 14px;
         background: rgba(14, 19, 32, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px;
         backdrop-filter: blur(10px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); transform-origin: bottom right; animation: pop 0.14s ease-out; }
@@ -161,6 +163,7 @@
       </button>
     </div>
     <div id="stats" aria-live="off" hidden></div>
+    <div id="chartStats" aria-live="off" hidden></div>
     <div id="editPanel" class="popup" role="dialog" aria-label="Edit song info" hidden>
       <section>
         <h2>Song info</h2>
@@ -227,8 +230,12 @@
       <section>
         <h2>Advanced</h2>
         <label class="setting toggle" for="setStats">
-          <span class="name">Show advanced info</span>
+          <span class="name">Performance statistics</span>
           <input id="setStats" type="checkbox" role="switch" />
+        </label>
+        <label class="setting toggle" for="setChartStats">
+          <span class="name">Chart statistics</span>
+          <input id="setChartStats" type="checkbox" role="switch" />
         </label>
       </section>
     </div>
