@@ -29,6 +29,12 @@ export class AudioEffectRack {
     return node;
   }
 
+  remove(id) {
+    this.getEntry(id).node.disconnect();
+    this.effects.delete(id);
+    this.rebuild();
+  }
+
   setEnabled(id, enabled) {
     const entry = this.getEntry(id);
     enabled = Boolean(enabled);

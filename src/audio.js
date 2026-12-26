@@ -4,11 +4,13 @@ import { FFT_SIZE } from './spectrum.js';
 import { buildDR3FilterCurves, scheduleDR3FilterCurves, DEFAULT_FILTER_LEAD_MS } from './audio-filters.js';
 
 // GlobalSetting defaults
-export const AUDIO_DEFAULTS = { effectTap: 10, effectGater: 7, effectParamEQLevel: 7, filterLeadMs: DEFAULT_FILTER_LEAD_MS, filterLowpassSlope: 24, volumeScale: 0.5 };
+export const AUDIO_DEFAULTS = { effectTap: 10, effectGater: 7, effectParamEQLevel: 7, filterLeadMs: DEFAULT_FILTER_LEAD_MS, volumeScale: 0.5 };
 
-const isMultiTap = (k) => k >= NoteKind.MULTI_TAP_2 && k <= NoteKind.MULTI_TAP_4;
-const isSlideSound = (k) => k === NoteKind.SLIDE_START || k === NoteKind.SLIDE_END || k === NoteKind.BOOM || k === NoteKind.BOOM_END;
-const isHold = (k) => k === NoteKind.HOLD_START || k === NoteKind.HOLD_END;
+const tapSounds = new Set([
+  NoteKind.TAP, NoteKind.ExTAP, NoteKind.MULTI_TAP_2, NoteKind.MULTI_TAP_3, NoteKind.MULTI_TAP_4,
+  NoteKind.HOLD_START, NoteKind.HOLD_END, NoteKind.SLIDE_START, NoteKind.SLIDE_END,
+  NoteKind.BOOM, NoteKind.BOOM_END, NoteKind.HPass_END, NoteKind.LPass_END, NoteKind.MOVER_END,
+]);
 
 function addSound(dst, src, start, frames, gain) {
   const from = Math.max(0, -start);
@@ -60,8 +62,8 @@ function mixHits(dst, src, starts, frames, gain) {
 }
 
 export class SongPlayer {
-  constructor() {
-    this.ctx = new AudioContext({ latencyHint: 'interactive' });
+  constructor(context = new AudioContext({ latencyHint: 'interactive' })) {
+    this.ctx = context;
     this.masterGain = this.ctx.createGain();
     this.masterGain.connect(this.ctx.destination);
 
@@ -84,30 +86,6 @@ export class SongPlayer {
 
     this.mixEffects = new AudioEffectRack(this.ctx);
 
-    // Post-mix order: ParamEQ -> Highpass -> Lowpass.
-    this.paramEqNode = this.ctx.createBiquadFilter();
-    this.paramEqNode.type = 'peaking';
-    this.paramEqNode.frequency.value = 1000;
-    this.paramEqNode.Q.value = 1; // Unity Octave Range = 1.
-    this.paramEqNode.gain.value = 0;
-    this.mixEffects.add('param-eq', this.paramEqNode);
-
-    this.highpassNode = this.ctx.createBiquadFilter();
-    this.highpassNode.type = 'highpass';
-    this.highpassNode.frequency.value = 10;
-    this.highpassNode.Q.value = 0; // 20 * log10(Unity resonance 1).
-    this.mixEffects.add('highpass', this.highpassNode);
-
-    // FMOD's legacy Lowpass is approximated by a fourth-order Butterworth
-    // cascade. Keep the previous 12 dB/oct profile available for A/B testing.
-    this.lowpassNode = this.ctx.createBiquadFilter();
-    this.lowpassExtraNode = this.ctx.createBiquadFilter();
-    for (const node of [this.lowpassNode, this.lowpassExtraNode]) {
-      node.type = 'lowpass';
-      node.frequency.value = 22000;
-    }
-    this.mixEffects.add('lowpass', this.lowpassNode);
-    this.mixEffects.add('lowpass-extra', this.lowpassExtraNode);
     this.musicGain.connect(this.musicEffects.input);
     this.musicEffects.output.connect(this.mixEffects.input);
     this.mixEffects.output.connect(this.masterGain);
@@ -115,7 +93,10 @@ export class SongPlayer {
     // Hitsounds bypass only Gater, not the mixer filters.
     this.fxGain = this.ctx.createGain();
     this.fxGain.connect(this.mixEffects.input);
-    this.configureFilters(true, AUDIO_DEFAULTS.filterLowpassSlope);
+    this.filterDSP = null;
+    this.filterInit = null;
+    this.generation = 0;
+    this.dspRunning = false;
     this.original = null; // decoded song, untouched
     this.music = null; // music track: the decoded song itself
     this.fx = null; // prepared hitsound track
@@ -124,6 +105,50 @@ export class SongPlayer {
     this.pausedAt = 0; // song position (s) while paused
     this.playing = false;
     this.hitsoundsEnabled = true;
+  }
+
+  async initFilters() {
+    if (this.filterDSP) return true;
+    if (this.filterInit) return this.filterInit;
+    this.filterInit = this.createFilterNode();
+    try {
+      return await this.filterInit;
+    } finally {
+      this.filterInit = null;
+    }
+  }
+
+  async createFilterNode() {
+    if (!this.ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') {
+      console.warn('Filters unavailable. AudioWorklet requires HTTPS or localhost.');
+      return false;
+    }
+    try {
+      await this.ctx.audioWorklet.addModule(new URL('./filters.worklet.js?no-inline', import.meta.url));
+      const node = new AudioWorkletNode(this.ctx, 'dr3-filters', {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
+        channelCount: 2, channelCountMode: 'explicit',
+      });
+      this.mixEffects.add('filter-dsp', node, { enabled: this.filterCurves?.enabled ?? false });
+      this.filterDSP = node;
+      node.onprocessorerror = () => {
+        console.warn('Filter processor failed. Bypassing filters.');
+        if (this.filterDSP === node) this.removeFilterNode();
+      };
+      this.rescheduleEffects(true, false);
+      return true;
+    } catch (error) {
+      if (this.filterDSP) this.removeFilterNode();
+      console.warn('AudioWorklet unavailable. Bypassing filters.', error);
+      return false;
+    }
+  }
+
+  removeFilterNode() {
+    this.filterDSP.onprocessorerror = null;
+    this.mixEffects.remove('filter-dsp');
+    this.filterDSP = null;
+    this.dspRunning = false;
   }
 
   async load(bytes) {
@@ -156,7 +181,7 @@ export class SongPlayer {
     this.musicGain.gain.value = options.volumeScale;
     this.prepareGater(chart, options.effectGater ?? AUDIO_DEFAULTS.effectGater);
     this.prepareFilters(chart, options.effectParamEQLevel ?? AUDIO_DEFAULTS.effectParamEQLevel,
-      options.filterLeadMs ?? AUDIO_DEFAULTS.filterLeadMs, options.filterLowpassSlope ?? AUDIO_DEFAULTS.filterLowpassSlope);
+      options.filterLeadMs ?? AUDIO_DEFAULTS.filterLeadMs);
 
     // Hitsounds. Without a custom note-SFX pack, exhit/slide/hold all fall back to hit and
     // free-flick to flick, so every note writes at most one hit and one flick sound.
@@ -169,7 +194,7 @@ export class SongPlayer {
       const hits = new Set(), flicks = new Set();
       for (const n of chart.notes) {
         const k = n.kind;
-        if (k === NoteKind.TAP || k === NoteKind.ExTAP || isMultiTap(k) || isSlideSound(k) || isHold(k)) hits.add(frameAt(n.ms));
+        if (tapSounds.has(k)) hits.add(frameAt(n.ms));
         if (isFlick(k) || k === NoteKind.FLICK) flicks.add(frameAt(n.ms));
       }
       mixHits(fx, hit, [...hits].sort((a, b) => a - b), frames, gain);
@@ -250,33 +275,27 @@ export class SongPlayer {
   }
 
   /** Prepare DR3 ParamEQ / Highpass / Lowpass automation for the current chart. */
-  configureFilters(enabled, slope) {
-    const fourthOrder = slope !== 12;
-    // Web Audio LP/HP Q is in dB. The two Q values produce the
-    // maximally flat fourth-order response; the old profile uses unity Q.
-    this.lowpassNode.Q.value = fourthOrder ? 20 * Math.log10(0.541196100146197) : 0;
-    this.lowpassExtraNode.Q.value = 20 * Math.log10(1.306562964876377);
-    for (const id of ['param-eq', 'highpass', 'lowpass']) this.mixEffects.setEnabled(id, enabled);
-    this.mixEffects.setEnabled('lowpass-extra', enabled && fourthOrder);
-  }
-
-  prepareFilters(chart, level, leadMs, slope) {
+  prepareFilters(chart, level, leadMs) {
     this.filterLevel = level;
     this.filterLeadMs = leadMs;
-    this.filterLowpassSlope = slope;
     this.filterCurves = buildDR3FilterCurves(chart, this.duration, level, leadMs);
-    this.configureFilters(this.filterCurves.enabled, slope);
+    if (this.filterDSP) this.mixEffects.setEnabled('filter-dsp', this.filterCurves.enabled);
+    if (!this.filterCurves.enabled) this.dspRunning = false;
   }
 
   /** Schedule filter automation on the AudioContext clock, including after a seek. */
-  scheduleFilters(from, when) {
-    if (!this.filterCurves) return;
+  scheduleFilters(from, when, restart = false) {
+    const dsp = this.filterDSP;
+    if (!dsp || !this.filterCurves?.enabled) return;
+    if (restart || !this.dspRunning) {
+      const transport = dsp.parameters.get('generation');
+      transport.cancelScheduledValues(0);
+      this.generation = (this.generation % 65535) + 1;
+      transport.setValueAtTime(this.generation, when);
+    }
+    this.dspRunning = true;
     scheduleDR3FilterCurves(
-      {
-        paramEQ: this.paramEqNode,
-        highpass: this.highpassNode,
-        lowpass: [this.lowpassNode, this.lowpassExtraNode],
-      },
+      dsp.parameters,
       this.filterCurves,
       this.ctx,
       from,
@@ -288,8 +307,12 @@ export class SongPlayer {
   setEffectLevels(chart, eq, gater) {
     const changeEQ = eq !== this.filterLevel;
     const changeGater = gater !== this.gaterLevel;
-    if (changeEQ) this.prepareFilters(chart, eq, this.filterLeadMs, this.filterLowpassSlope);
+    if (changeEQ) this.prepareFilters(chart, eq, this.filterLeadMs);
     if (changeGater) this.prepareGater(chart, gater);
+    this.rescheduleEffects(changeEQ, changeGater);
+  }
+
+  rescheduleEffects(changeEQ, changeGater) {
     if (!this.playing) return;
 
     // Automation follows the source clock, including the 50 ms start delay.
@@ -324,7 +347,7 @@ export class SongPlayer {
     const when = this.ctx.currentTime + 0.05;
     this.sourceStart = when;
     this.scheduleGater(from, when);
-    this.scheduleFilters(from, when);
+    this.scheduleFilters(from, when, true);
     const tracks = this.hitsoundsEnabled && this.fx ? [this.music, this.fx] : [this.music];
     this.sources = tracks.map((buffer) => {
       const src = this.ctx.createBufferSource();
@@ -345,6 +368,12 @@ export class SongPlayer {
   }
 
   stopSources() {
+    if (this.filterDSP && this.dspRunning) {
+      const transport = this.filterDSP.parameters.get('generation');
+      transport.cancelScheduledValues(0);
+      transport.setValueAtTime(0, this.ctx.currentTime);
+      this.dspRunning = false;
+    }
     for (const s of this.sources) {
       s.onended = null;
       try {

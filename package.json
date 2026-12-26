@@ -6,6 +6,7 @@
   "description": "Browser prototype of DR3FP's game-scene 3D view (Three.js). Separate from the Unity project.",
   "scripts": {
     "dev": "vite",
+    "test": "node --test",
     "build": "vite build",
     "preview": "vite preview",
     "export-assets": "node tools/export-assets.mjs"

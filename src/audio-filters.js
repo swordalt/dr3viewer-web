@@ -38,10 +38,7 @@ export function evaluateUnityEQCurve(position) {
     + (t3 - t2) * width * m1;
 }
 
-
-// The viewer renders chart time on the music clock. Keep the requested 100 ms
-// visual lead explicit (do not add it again in the scheduler).
-export const DEFAULT_FILTER_LEAD_MS = 100;
+export const DEFAULT_FILTER_LEAD_MS = -25;
 const CONTROL_RATE = 60;
 const KIND_GROUP = new Map([[6, 0], [7, 0], [19, 1], [20, 1], [21, 2], [22, 2]]);
 
@@ -50,8 +47,9 @@ function collectSegments(chart, leadMs) {
   for (const note of [...(chart.notes ?? []), ...(chart.fakeNotes ?? [])]) {
     const group = KIND_GROUP.get(note.kind);
     if (group === undefined) continue;
-    const start = (Number(note.parent_ms) - leadMs) / 1000;
-    const end = (Number(note.ms) - leadMs) / 1000;
+    const advance = group === 0 ? 0 : leadMs;
+    const start = (Number(note.parent_ms) - advance) / 1000;
+    const end = (Number(note.ms) - advance) / 1000;
     const a = (Number(note.parent_pos) + Number(note.parent_width) * 0.5) / 16;
     const b = (Number(note.pos) + Number(note.width) * 0.5) / 16;
     if (![start, end, a, b].every(Number.isFinite) || end <= start) continue;
@@ -121,9 +119,161 @@ function buildPassLane(segments, duration, idle) {
   }));
 }
 
+// Align isolated onsets on the measured mixer grid, keeping guide ends fixed.
+function alignHighpassStarts(segments) {
+  const blockDuration = 1024 / 48000;
+  const phaseOffset = 128 / 48000;
+  const ordered = segments.sort((a, b) => a.start - b.start);
+  let previousEnd = -Infinity;
+
+  for (let i = 0; i < ordered.length; i++) {
+    const segment = ordered[i];
+    const nextStart = ordered[i + 1]?.start ?? Infinity;
+    const alignedStart = phaseOffset +
+      Math.ceil((segment.start - .007 - phaseOffset) / blockDuration) * blockDuration;
+    const canAlign = segment.start > 0 &&
+      alignedStart > 0 &&
+      segment.start > previousEnd &&
+      alignedStart > previousEnd &&
+      segment.end - segment.start >= blockDuration &&
+      segment.end <= nextStart &&
+      evaluateUnityEQCurve(segment.a) >= 120;
+
+    if (canAlign) segment.start = alignedStart;
+    previousEnd = Math.max(previousEnd, segment.end);
+  }
+}
+
+function interpolateLane(a, b, time) {
+  return a.value + (b.before - a.value) * (time - a.time) / (b.time - a.time);
+}
+
+// A sustained cut can settle over 60 ms only if no other edge intervenes.
+function findDeepCutTail(lane, startIndex, endTime) {
+  const finish = endTime + .060;
+  let nextIndex = startIndex + 1;
+
+  while (nextIndex < lane.length && lane[nextIndex].time < finish) {
+    const point = lane[nextIndex];
+    if (point.before !== point.value || point.value > 25) return null;
+    nextIndex++;
+  }
+
+  if (nextIndex === lane.length) return null;
+
+  const last = interpolateLane(lane[nextIndex - 1], lane[nextIndex], finish);
+
+  if (last > 25) return null;
+  return { finish, last, nextIndex };
+}
+
+function buildDeepCutShape(lane, index) {
+  const point = lane[index];
+  if (point.before < 16000 || point.value > 40) return null;
+
+  const extendedEnd = point.time + .00725;
+  const tail = point.value <= 25 && findDeepCutTail(lane, index, extendedEnd);
+  const end = tail ? extendedEnd : point.time + .006;
+  let nextIndex = index + 1;
+
+  while (nextIndex < lane.length &&
+         lane[nextIndex].time < end &&
+         lane[nextIndex].before <= 40 &&
+         lane[nextIndex].value <= 40) {
+    nextIndex++;
+  }
+
+  if (nextIndex >= lane.length ||
+      lane[nextIndex].time < end ||
+      lane[nextIndex].before > 40) {
+    return null;
+  }
+
+  const target = interpolateLane(lane[nextIndex - 1], lane[nextIndex], end);
+  const points = [{ time: point.time, before: point.before, value: point.before }];
+  const floor = tail ? 1.5 * target : target;
+  const hold = tail ? .00325 : .002;
+
+  for (let step = 0; step <= 32; step++) {
+    const glide = point.before * (target / point.before) ** (step / 32);
+    const value = tail ? Math.max(floor, glide) : glide;
+    const time = step === 32 ? end : point.time + hold + .004 * step / 32;
+    points.push({ time, before: value, value });
+  }
+
+  if (tail) {
+    const span = tail.finish - end;
+    while (nextIndex < tail.nextIndex) {
+      const time = lane[nextIndex].time;
+      if (time > end) {
+        const value = lane[nextIndex].value *
+          (1 + .5 * (tail.finish - time) / span);
+        points.push({ time, before: value, value });
+      }
+      nextIndex++;
+    }
+
+    if (lane[nextIndex].time > tail.finish) {
+      points.push({ time: tail.finish, before: tail.last, value: tail.last });
+    }
+  }
+
+  if (!tail && lane[nextIndex].time === end) points.pop();
+  return { points, nextIndex };
+}
+
+function shapeDeepCuts(lane) {
+  const result = [];
+
+  for (let i = 0; i < lane.length; i++) {
+    const shape = buildDeepCutShape(lane, i);
+    if (!shape) {
+      result.push(lane[i]);
+      continue;
+    }
+
+    for (const point of shape.points) result.push(point);
+    i = shape.nextIndex - 1;
+  }
+
+  return result;
+}
+
+// Sample the guide on the song clock, then shift the output for calibration.
+function buildPeakLanes(segments, duration, level, lead) {
+  const sweep = makeSweep(segments);
+  let smoothedCenter = 1;
+  let smoothedGain = 1;
+  const center = [], gainDb = [];
+  const dt = 1 / CONTROL_RATE;
+  const shift = lead / 1000;
+  if (shift < 0) {
+    center.push({ time: 0, before: 22000, value: 22000 });
+    gainDb.push({ time: 0, before: 0, value: 0 });
+  }
+  const lastFrame = Math.ceil((duration + Math.min(shift, duration)) * CONTROL_RATE);
+  let active = false;
+  for (let frame = 0; frame <= lastFrame; frame++) {
+    const tick = frame / CONTROL_RATE;
+    const time = tick - shift;
+    const position = sweep.at(tick).value;
+    const targetGain = position === null ? 1 : 1 + 0.15 * level;
+    smoothedCenter += ((position ?? 0.5) - smoothedCenter) * 20 * dt;
+    smoothedGain += (targetGain - smoothedGain) * 20 * dt;
+    const frequency = evaluateUnityEQCurve(smoothedCenter);
+    const gain = 40 * Math.log10(smoothedGain);
+    const onset = !active && position !== null;
+    center.push({ time, before: onset ? (center.at(-1)?.value ?? frequency) : frequency, value: frequency });
+    gainDb.push({ time, before: onset ? (gainDb.at(-1)?.value ?? 0) : gain, value: gain });
+    active = position !== null;
+  }
+  return { center: compactLane(center), gainDb: compactLane(gainDb) };
+}
+
 /**
- * Position averaging precedes the Unity frequency curve. ParamEQ retains the
- * reference's 60 Hz smoothing; pass filters retain exact chart boundaries.
+ * Average positions before applying the Unity curve. Model a 60 fps run
+ * for EQ. HPFreq and LPFreq are assigned directly at guide boundaries.
+ * Only the sub-bass plunge retains the measured transient protection.
  */
 export function buildDR3FilterCurves(chart, duration, level = 7, leadMs = DEFAULT_FILTER_LEAD_MS) {
   const normalizedLevel = clamp(Number.isFinite(Number(level)) ? Number(level) : 7, 0, 10);
@@ -131,30 +281,13 @@ export function buildDR3FilterCurves(chart, duration, level = 7, leadMs = DEFAUL
   duration = Number.isFinite(Number(duration)) ? Math.max(0, Number(duration)) : 0;
   const [eq, hp, lp] = collectSegments(chart, lead);
   const enabled = normalizedLevel >= 1;
-  const sweep = makeSweep(enabled ? eq : []);
-  let smoothedCenter = 1;
-  let smoothedGain = 1;
-  const center = [], gainDb = [];
-  // Split at every guide boundary. Integrate up to the left limit so a
-  // short guide between two 60 Hz ticks still contributes for its duration.
-  // Fractional steps preserve the original 1/3 response per complete tick.
-  let previousTime = 0;
-  for (const time of controlTimes(duration, enabled ? eq : [])) {
-    const { before } = sweep.at(time);
-    const frames = (time - previousTime) * CONTROL_RATE;
-    const alpha = 1 - (1 - 20 / CONTROL_RATE) ** frames;
-    smoothedCenter += ((before ?? 0.5) - smoothedCenter) * alpha;
-    smoothedGain += ((before === null ? 1 : 1 + 0.15 * normalizedLevel) - smoothedGain) * alpha;
-    previousTime = time;
-    const frequency = evaluateUnityEQCurve(smoothedCenter);
-    const gain = 40 * Math.log10(smoothedGain);
-    center.push({ time, before: frequency, value: frequency });
-    gainDb.push({ time, before: gain, value: gain });
-  }
+  if (enabled) alignHighpassStarts(hp);
+  const { center, gainDb } = buildPeakLanes(enabled ? eq : [], duration, normalizedLevel, lead);
+  const lowpass = buildPassLane(enabled ? lp : [], duration, 1);
   return {
-    enabled, center: compactLane(center), gainDb: compactLane(gainDb),
+    enabled, center, gainDb,
     highpass: buildPassLane(enabled ? hp : [], duration, 0),
-    lowpass: buildPassLane(enabled ? lp : [], duration, 1),
+    lowpass: shapeDeepCuts(lowpass),
   };
 }
 
@@ -165,7 +298,7 @@ export function sampleFilterLane(lane, time) {
   for (let i = 1; i < lane.length; i++) {
     const a = lane[i - 1], b = lane[i];
     if (time === b.time) return b.value;
-    if (time < b.time) return a.value + (b.before - a.value) * (time - a.time) / (b.time - a.time);
+    if (time < b.time) return interpolateLane(a, b, time);
   }
   return lane[lane.length - 1].value;
 }
@@ -181,7 +314,12 @@ function scheduleLane(param, lane, context, from, when, duration, frequency = fa
   const end = from + duration;
   const oneSample = 1 / context.sampleRate;
   for (const point of lane) {
-    if (point.time <= from || point.time > end) continue;
+    if (point.time <= from) continue;
+    if (point.time > end) {
+      const final = map(sampleFilterLane(lane, end));
+      if (end > from && final !== previous) param.linearRampToValueAtTime(final, when + duration);
+      break;
+    }
     const at = when + point.time - from;
     const before = map(point.before), value = map(point.value);
     const jumps = Math.abs(before - value) > 1e-6;
@@ -199,11 +337,9 @@ function scheduleLane(param, lane, context, from, when, duration, frequency = fa
   }
 }
 
-export function scheduleDR3FilterCurves(nodes, curves, context, from, when, duration) {
-  scheduleLane(nodes.paramEQ.frequency, curves.center, context, from, when, duration, true);
-  scheduleLane(nodes.paramEQ.gain, curves.gainDb, context, from, when, duration);
-  scheduleLane(nodes.highpass.frequency, curves.highpass, context, from, when, duration, true);
-  for (const node of nodes.lowpass) {
-    scheduleLane(node.frequency, curves.lowpass, context, from, when, duration, true);
-  }
+export function scheduleDR3FilterCurves(params, curves, context, from, when, duration) {
+  scheduleLane(params.get('center'), curves.center, context, from, when, duration, true);
+  scheduleLane(params.get('gainDb'), curves.gainDb, context, from, when, duration);
+  scheduleLane(params.get('highpass'), curves.highpass, context, from, when, duration, true);
+  scheduleLane(params.get('frequency'), curves.lowpass, context, from, when, duration, true);
 }

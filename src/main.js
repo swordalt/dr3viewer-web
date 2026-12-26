@@ -116,6 +116,7 @@ async function main() {
   const [manifest, hudLayout] = await log.step('Asset manifest and HUD layout',
     Promise.all([json('assets/manifest.json'), json('assets/hud.json')]));
   let placeholderCover = null;
+  await player.initFilters();
   await Promise.all([
     log.step('Notes, tails and stage', renderer.load(manifest, 'assets/')),
     log.step('HUD panels', hud.load(hudLayout, manifest, 'assets/')),

@@ -1,54 +1,77 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Filter regression in Web Audio</title>
-<pre id="result">Running…</pre>
+<pre>Running…</pre>
 <script type="module">
-import { buildDR3FilterCurves, scheduleDR3FilterCurves } from '../src/audio-filters.js';
-const report = document.querySelector('#result');
+import { SongPlayer } from '../src/audio.js';
+
+const report = document.querySelector('pre');
 const assert = (ok, message) => { if (!ok) throw Error(message); };
 const guide = (kind, start, end, pos) => ({ kind, parent_ms: start, ms: end,
   parent_pos: pos * 16, pos: pos * 16, parent_width: 0, width: 0 });
-function nodes(ctx, slope) {
-  const paramEQ = ctx.createBiquadFilter(); paramEQ.type = 'peaking'; paramEQ.Q.value = 1;
-  const highpass = ctx.createBiquadFilter(); highpass.type = 'highpass'; highpass.Q.value = 0;
-  const lowpass = Array.from({ length: slope === 24 ? 2 : 1 }, (_, i) => {
-    const node = ctx.createBiquadFilter(); node.type = 'lowpass';
-    node.Q.value = slope === 24 ? 20 * Math.log10([.541196100146197, 1.306562964876377][i]) : 0;
-    return node;
-  });
-  return { paramEQ, highpass, lowpass };
-}
-const rms = (samples, start, end) => Math.sqrt(samples.slice(start, end).reduce((s, x) => s + x*x, 0) / (end-start));
-async function render(slope) {
-  const rate = 48000, ctx = new OfflineAudioContext(1, rate * 3, rate);
-  const filters = nodes(ctx, slope);
+
+async function check(rate) {
+  const ctx = new OfflineAudioContext(2, rate * 2, rate);
+  const player = new SongPlayer(ctx);
+  assert(await player.initFilters(), 'Worklet unavailable. Use HTTPS or localhost.');
   const source = ctx.createBufferSource();
-  source.buffer = ctx.createBuffer(1, rate * 3, rate);
+  source.buffer = ctx.createBuffer(2, rate * 2, rate);
   const samples = source.buffer.getChannelData(0);
-  let state = 12345;
   for (let i = 0; i < samples.length; i++) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    samples[i] = (state / 4294967296 * 2 - 1) * .2;
+    samples[i] = .2 * Math.sin(2 * Math.PI * 4000 * i / rate)
+      + .05 * Math.sin(2 * Math.PI * 22000 * i / rate + .4);
   }
-  let prev = source;
-  for (const node of [filters.paramEQ, filters.highpass, ...filters.lowpass]) { prev.connect(node); prev = node; }
-  prev.connect(ctx.destination);
-  const curves = buildDR3FilterCurves({ notes: [guide(19, 1100, 2100, .5), guide(21, 1100, 2100, .5)] }, 3);
-  scheduleDR3FilterCurves(filters, curves, ctx, 0, 0, 3);
-  // Reschedule the entire timeline as occurs with a seek before starting.
-  scheduleDR3FilterCurves(filters, curves, ctx, 0, 0, 3);
+  source.connect(player.musicGain);
+  player.musicGain.gain.value = 1;
+  player.original = source.buffer;
+  player.prepareFilters({ notes: [
+    guide(21, 500, 700, 0), guide(19, 900, 1100, 1), guide(21, 1300, 1500, .5),
+  ] }, 7, 0);
+  player.scheduleFilters(0, 0);
   source.start();
-  const out = (await ctx.startRendering()).getChannelData(0);
-  assert(out.every(Number.isFinite), 'Non-finite output');
-  const baseline = rms(out, rate * .2, rate * .8);
-  const overlap = rms(out, rate * 1.2, rate * 1.8);
-  const restored = rms(out, rate * 2.2, rate * 2.8);
-  assert(overlap < baseline * .5 && restored > baseline * .9, 'Unexpected response');
-  return 20 * Math.log10(overlap / baseline);
+  const audio = await ctx.startRendering();
+  const out = audio.getChannelData(0);
+  const rms = (a, b) => {
+    const window = out.slice(a * rate, b * rate);
+    return Math.sqrt(window.reduce((s, x) => s + x*x, 0) / window.length);
+  };
+  assert(player.filterDSP, 'Processor failed');
+  assert(audio.getChannelData(1).every(v => v === 0), 'Channel leak');
+  assert(out.every(v => Math.abs(v) < .75), 'Nonfinite or excessive peak');
+  assert(rms(.53, .59) < .01, 'Lowpass transient');
+  assert(rms(.8, .89) > .1 && rms(1.6, 1.9) > .1, 'Failed to reopen');
+  assert(rms(.95, 1.05) < .05 && rms(1.35, 1.45) < .01, 'Pass filter failed');
+}
+// the same filter and neither may be audible through a parallel path.
+async function checkNoteBus(rate) {
+  const ctx = new OfflineAudioContext(2, rate, rate);
+  const player = new SongPlayer(ctx);
+  assert(await player.initFilters(), 'Worklet unavailable');
+  player.musicGain.gain.value = 1;
+  const music = ctx.createBufferSource(), notes = ctx.createBufferSource();
+  music.buffer = ctx.createBuffer(2, rate, rate);
+  notes.buffer = ctx.createBuffer(2, rate, rate);
+  const left = music.buffer.getChannelData(0);
+  for (let i = 0; i < rate; i++) left[i] = .2 * Math.sin(2 * Math.PI * 1000 * i / rate);
+  notes.buffer.copyToChannel(left, 1);
+  music.connect(player.musicGain);
+  notes.connect(player.fxGain);
+  player.original = music.buffer;
+  player.prepareFilters({ notes: [guide(20, 200, 400, .9), guide(22, 600, 800, .3)] }, 7, 0);
+  player.scheduleFilters(0, 0);
+  music.start();
+  notes.start();
+  const audio = await ctx.startRendering();
+  const a = audio.getChannelData(0), b = audio.getChannelData(1);
+  assert(a.every((v, i) => Math.abs(v - b[i]) < 1e-6), 'Music and note filtering differ');
+  const peak = ms => b.slice(rate * ms / 1000, rate * (ms + 50) / 1000)
+    .reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  assert(peak(100) > .15 && peak(900) > .15, 'Missing note bus');
+  assert(peak(300) < .005 && peak(700) < .005, 'Unfiltered notes');
 }
 try {
-  const legacy = await render(12), updated = await render(24);
-  assert(updated < legacy, '24 dB slope should attenuate broadband overlap more strongly');
-  report.textContent = 'PASS\nSynthetic broadband overlap (relative RMS):\n12 dB/oct LP: ' + legacy.toFixed(2) + ' dB\n24 dB/oct LP: ' + updated.toFixed(2) + ' dB';
+  for (const rate of [44100, 48000, 96000]) await checkNoteBus(rate);
+  for (const rate of [44100, 48000, 96000]) await check(rate);
+  report.textContent = 'PASS';
 } catch (error) { report.textContent = 'FAIL: ' + error.stack; }
 </script>
