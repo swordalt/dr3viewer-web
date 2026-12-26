@@ -11,7 +11,7 @@
    "y": 0
   },
   "anchoredPosition": {
-   "x": 11.23,
+   "x": 10,
    "y": 6.5
   },
   "sizeDelta": {
@@ -25,13 +25,13 @@
   "localPosition": {
    "x": 0,
    "y": 0,
-   "z": 16
+   "z": 15
   },
   "rotation": {
-   "x": -0.12823807,
-   "y": 0.381544,
-   "z": 0.144384,
-   "w": 0.9039538
+   "x": -0.17044616,
+   "y": 0.35186931,
+   "z": 0.16161646,
+   "w": 0.90609944
   },
   "scale": {
    "x": 0.02,
@@ -51,12 +51,12 @@
      "y": 0.5
     },
     "anchoredPosition": {
-     "x": -29.9,
-     "y": 5
+     "x": 0,
+     "y": 0
     },
     "sizeDelta": {
      "x": 200,
-     "y": 175
+     "y": 200
     },
     "pivot": {
      "x": 0.5,
@@ -65,12 +65,12 @@
     "localPosition": {
      "x": 0,
      "y": 0,
-     "z": -0.59
+     "z": 0
     },
     "rotation": {
      "x": 0,
      "y": 0,
-     "z": 3.7252903e-9,
+     "z": 0,
      "w": 1
     },
     "scale": {
@@ -106,8 +106,8 @@
        "y": 0
       },
       "sizeDelta": {
-       "x": 125,
-       "y": 125
+       "x": 130,
+       "y": 130
       },
       "pivot": {
        "x": 0.5,
@@ -346,20 +346,20 @@
     "name": "TextSongArtist",
     "active": true,
     "anchorMin": {
-     "x": 0,
-     "y": 1
+     "x": 0.5,
+     "y": 0.5
     },
     "anchorMax": {
-     "x": 0,
-     "y": 1
+     "x": 0.5,
+     "y": 0.5
     },
     "anchoredPosition": {
-     "x": -74.5,
-     "y": 9.5
+     "x": -75,
+     "y": 10
     },
     "sizeDelta": {
      "x": 320,
-     "y": 35
+     "y": 36
     },
     "pivot": {
      "x": 0,
@@ -368,7 +368,7 @@
     "localPosition": {
      "x": 0,
      "y": 0,
-     "z": 1.1920929e-7
+     "z": 0
     },
     "rotation": {
      "x": 0,
@@ -378,8 +378,8 @@
     },
     "scale": {
      "x": 1,
-     "y": 1,
-     "z": 1
+     "y": 0.99999994,
+     "z": 0.9999998
     },
     "text": {
      "enabled": true,
@@ -393,11 +393,11 @@
      "font": "Arial",
      "size": 30,
      "style": 0,
-     "align": 3,
+     "align": 0,
      "bestFit": true,
      "minSize": 3,
      "maxSize": 30,
-     "wrap": true,
+     "wrap": false,
      "lineSpacing": 1
     },
     "children": []
@@ -406,20 +406,20 @@
     "name": "TextSongTitle",
     "active": true,
     "anchorMin": {
-     "x": 0,
-     "y": 0
+     "x": 0.5,
+     "y": 0.5
     },
     "anchorMax": {
-     "x": 0,
-     "y": 0
+     "x": 0.5,
+     "y": 0.5
     },
     "anchoredPosition": {
-     "x": -74.5,
-     "y": 20.5
+     "x": -75,
+     "y": 20
     },
     "sizeDelta": {
      "x": 320,
-     "y": 41.88
+     "y": 44
     },
     "pivot": {
      "x": 0,
@@ -428,7 +428,7 @@
     "localPosition": {
      "x": 0,
      "y": 0,
-     "z": -7.1525574e-7
+     "z": 0
     },
     "rotation": {
      "x": 0,
@@ -453,17 +453,17 @@
      "font": "Arial",
      "size": 36,
      "style": 0,
-     "align": 3,
+     "align": 6,
      "bestFit": true,
      "minSize": 3,
      "maxSize": 36,
-     "wrap": true,
+     "wrap": false,
      "lineSpacing": 1
     },
     "children": []
    },
    {
-    "name": "ImageSongHardBack",
+    "name": "TextSongHard",
     "active": true,
     "anchorMin": {
      "x": 0.5,
@@ -475,11 +475,11 @@
     },
     "anchoredPosition": {
      "x": -150,
-     "y": -62.5
+     "y": -60
     },
     "sizeDelta": {
-     "x": 110,
-     "y": 35
+     "x": 0,
+     "y": 0
     },
     "pivot": {
      "x": 0.5,
@@ -488,7 +488,7 @@
     "localPosition": {
      "x": 0,
      "y": 0,
-     "z": 0
+     "z": 1.1920929e-7
     },
     "rotation": {
      "x": 0,
@@ -498,112 +498,45 @@
     },
     "scale": {
      "x": 1,
-     "y": 1,
-     "z": 1
+     "y": 0.99999994,
+     "z": 0.9999998
     },
-    "image": {
+    "text": {
      "enabled": true,
-     "sprite": null,
+     "text": "Tier 10",
      "color": [
-      0,
-      0,
-      0,
-      0
+      1,
+      0.49803922,
+      0.49803922,
+      1
      ],
-     "type": 0
+     "font": "Arial",
+     "size": 30,
+     "style": 0,
+     "align": 4,
+     "bestFit": false,
+     "minSize": 3,
+     "maxSize": 40,
+     "wrap": false,
+     "lineSpacing": 1
     },
-    "children": [
+    "effects": [
      {
-      "name": "TextSongHard",
-      "active": true,
-      "anchorMin": {
-       "x": 0,
-       "y": 0
-      },
-      "anchorMax": {
-       "x": 1,
-       "y": 1
-      },
-      "anchoredPosition": {
-       "x": 0,
-       "y": 0
-      },
-      "sizeDelta": {
-       "x": 0,
-       "y": 0
-      },
-      "pivot": {
-       "x": 0.5,
-       "y": 0.5
-      },
-      "localPosition": {
-       "x": 0,
-       "y": 0,
-       "z": 0
-      },
-      "rotation": {
-       "x": 0,
-       "y": 0,
-       "z": 0,
-       "w": 1
-      },
-      "scale": {
-       "x": 1,
-       "y": 1,
-       "z": 1
-      },
-      "text": {
-       "enabled": true,
-       "text": "Tier 26",
-       "color": [
-        0.1,
-        0.1,
-        0.1,
-        1
-       ],
-       "font": "Arial",
-       "size": 30,
-       "style": 0,
-       "align": 4,
-       "bestFit": true,
-       "minSize": 3,
-       "maxSize": 30,
-       "wrap": true,
-       "lineSpacing": 1
-      },
-      "effects": [
-       {
-        "type": "Shadow",
-        "enabled": true,
-        "color": [
-         0.49803922,
-         0.49803922,
-         0.49803922,
-         0.49803922
-        ],
-        "dist": {
-         "x": 1,
-         "y": -1
-        }
-       },
-       {
-        "type": "Outline",
-        "enabled": false,
-        "color": [
-         1,
-         1,
-         1,
-         0.5
-        ],
-        "dist": {
-         "x": 1,
-         "y": -1
-        }
-       }
+      "type": "Shadow",
+      "enabled": true,
+      "color": [
+       0.49803922,
+       0.49803922,
+       0.49803922,
+       0.49803922
       ],
-      "children": []
+      "dist": {
+       "x": 1,
+       "y": -1
+      }
      }
-    ]
+    ],
+    "children": []
    },
    {
     "name": "SliderMusicTime",
@@ -901,12 +834,12 @@
    "y": 0
   },
   "anchoredPosition": {
-   "x": -13.5,
-   "y": 1.15
+   "x": -13,
+   "y": 1.5
   },
   "sizeDelta": {
-   "x": 420,
-   "y": 205
+   "x": 400,
+   "y": 200
   },
   "pivot": {
    "x": 0.5,
@@ -915,13 +848,13 @@
   "localPosition": {
    "x": 0,
    "y": 0,
-   "z": 16
+   "z": 15
   },
   "rotation": {
-   "x": 0.05881183,
-   "y": -0.40285763,
-   "z": -0.07870651,
-   "w": 0.9099737
+   "x": 0.03264912,
+   "y": -0.37318096,
+   "z": -0.08080944,
+   "w": 0.92365575
   },
   "scale": {
    "x": 0.02,

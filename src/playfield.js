@@ -1,6 +1,8 @@
+import { buildSpeedChanges } from './speed-change.js';
 import { AppearMode, isFlick, isTap, NoteKind } from './chart.js';
 
 const GD_MS = 100; // note_judge_range.json[0].G, the default judgement range
+export const NOTE_SPAWN_DISTANCE = 150;
 const REQUIRED_SPAWN_LEAD_MS = 100;
 const PJ_COLOR = [1.0, 0.9, 0.1];
 
@@ -66,17 +68,42 @@ function isCenterKind(k) {
     k === NoteKind.HPass_CENTER || k === NoteKind.LPass_CENTER || k === NoteKind.MOVER_CENTER;
 }
 
+// Adjacent IDs need not be chronological. Skip a block only when no note
+// can pass either the time or distance test, including during reversed SC.
+const BLOCK_SIZE = 256;
+function spawnLead(n) {
+  return n.nsc.multi || n.mode === AppearMode.Jump ? 10000 : 1000;
+}
+
+function spawnBlocks(list) {
+  const blocks = [];
+  for (let i = 0; i < list.length; i += BLOCK_SIZE) {
+    let earliest = Infinity, nearest = Infinity;
+    const end = Math.min(i + BLOCK_SIZE, list.length);
+    for (let j = i; j < end; j++) {
+      const n = list[j];
+      earliest = Math.min(earliest, n.ms - spawnLead(n));
+      if (n.tail) earliest = Math.min(earliest, n.parent_ms - REQUIRED_SPAWN_LEAD_MS);
+      nearest = n.nsc.value === 1 ? Math.min(nearest, n.tail ? n.parent_dms : n.dms) : -Infinity;
+    }
+    blocks.push({ earliest, nearest, end });
+  }
+  return blocks;
+}
+
 const judgePlace = {};
 
 export class Playfield {
   constructor(chart, settings = DEFAULTS) {
     this.chart = chart;
+    this.speedChanges = buildSpeedChanges(chart);
     this.settings = { ...settings };
     this.realNoteSpeed = settings.noteSpeed;
     this.lists = [chart.notes, chart.fakeNotes];
     for (const list of this.lists) for (const n of list) decorate(n, this.settings);
     this.created = this.lists.map((l) => new Uint8Array(l.length));
     this.cursors = [0, 0];
+    this.blocks = this.lists.map(spawnBlocks);
     this.active = [];
     this.distance = 0;
     this.now = 0;
@@ -144,12 +171,13 @@ export class Playfield {
     return count ? sum / count : null;
   }
 
-  update(nowMs, dt) {
+  update(nowMs, dt, effectDt = dt) {
     const backwards = nowMs < this.now - 1;
     if (backwards) {
       this.seek(nowMs);
       return;
     }
+    const elapsed = nowMs - this.now;
     this.now = nowMs;
 
     // UpdateCentralJudgeLoop under autoplay: release whatever the clock has reached.
@@ -158,7 +186,12 @@ export class Playfield {
       if (nowMs < n.ms) continue;
       if (isTap(n.kind)) this.lightBeams(n.pos, n.pos + n.width, PJ_COLOR);
       // Judge(): the judgement sprite and hit effect appear at the note's x on the judge line.
-      if (this.onJudge) this.onJudge(n, this.place(n, judgePlace).x);
+      if (this.onJudge) {
+        // Sample L/R at the hit, even when SC changes within the frame.
+        const x = this.place(n, judgePlace, n.ms, n.dms).x;
+        const age = elapsed > 0 ? effectDt * Math.min(1, (nowMs - n.ms) / elapsed) : 0;
+        this.onJudge(n, x, age);
+      }
       this.active.splice(i, 1);
     }
 
@@ -205,14 +238,20 @@ export class Playfield {
       const created = this.created[li];
       let cursor = this.cursors[li];
       for (let i = cursor; i < list.length; i++) {
+        if (i % BLOCK_SIZE === 0 && speed > 0) {
+          const block = this.blocks[li][i / BLOCK_SIZE];
+          if (nowMs < block.earliest && 0.01 * (block.nearest - distance) * speed >= NOTE_SPAWN_DISTANCE) {
+            i = block.end - 1;
+            continue;
+          }
+        }
         if (created[i]) continue;
         const n = list[i];
         const judgeWindowOpens = n.ms - GD_MS;
         const requiredBy = (n.tail ? Math.min(n.parent_ms, judgeWindowOpens) : judgeWindowOpens) - REQUIRED_SPAWN_LEAD_MS;
         const near = nowMs >= requiredBy ||
-          0.01 * ((n.tail ? n.parent_dms : n.dms) - distance) * n.nsc.value * speed < 150 ||
-          n.ms - nowMs < 1000 ||
-          ((n.nsc.multi || n.mode === AppearMode.Jump) && n.ms - nowMs < 10000);
+          0.01 * ((n.tail ? n.parent_dms : n.dms) - distance) * n.nsc.value * speed < NOTE_SPAWN_DISTANCE ||
+          n.ms - nowMs < spawnLead(n);
         if (!near) continue;
         created[i] = 1;
         this.active.push(n);
@@ -224,18 +263,17 @@ export class Playfield {
   }
 
   /** TheNote.LateUpdate: where a live note (and its tail) is this frame. Writes into `out`. */
-  place(n, out) {
-    const now = this.now;
+  place(n, out, now = this.now, distance = this.distance) {
     const speed = this.realNoteSpeed;
     const nsc = n.drawNsc;
     let z;
     let pz;
     if (nsc.multi) {
       z = n.maxtime > now ? 300 : 0.01 * (n.ms - n.acNSC.evaluate(now)) * speed;
-      pz = 0.01 * (n.parent_dms - this.distance); // the original omits the speed factor here
+      pz = 0.01 * (n.parent_dms - distance); // the original omits the speed factor here
     } else {
-      z = 0.01 * (n.dms - this.distance) * nsc.value * speed;
-      pz = 0.01 * (n.parent_dms - this.distance) * speed;
+      z = 0.01 * (n.dms - distance) * nsc.value * speed;
+      pz = 0.01 * (n.parent_dms - distance) * speed;
     }
     const center = n.center - 8;
     out.x = n.mode === AppearMode.Left ? center - z * 0.2 : n.mode === AppearMode.Right ? center + z * 0.2 : center;

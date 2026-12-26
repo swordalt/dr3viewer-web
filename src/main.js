@@ -1,3 +1,4 @@
+import * as measure from './measure-settings.js';
 import { loadBundle, readBundle } from './bundle.js';
 import { parseChart, prepareChart } from './chart.js';
 import { ARROR_ALPHA_RANGE, ARROR_SIZE_RANGE, arrorStyle, DEFAULTS, Playfield } from './playfield.js';
@@ -24,8 +25,13 @@ const ui = {
   setupArtist: $('setupArtist'), setupTierRow: $('setupTierRow'), setupTiers: $('setupTiers'),
   setupBack: $('setupBack'), setupStart: $('setupStart'),
   setSpeed: $('setSpeed'), setSpeedValue: $('setSpeedValue'), setEffects: $('setEffects'),
+  mergeEffects: $('mergeEffects'),
+  setParamEQ: $('setParamEQ'), setParamEQValue: $('setParamEQValue'),
+  setGater: $('setGater'), setGaterValue: $('setGaterValue'),
   setHitsounds: $('setHitsounds'), setHitsoundsValue: $('setHitsoundsValue'), setStats: $('setStats'), stats: $('stats'),
   setChartStats: $('setChartStats'), chartStats: $('chartStats'), setTapArrowSize: $('setTapArrowSize'), setFlickArrowSize: $('setFlickArrowSize'), setArrowOpacity: $('setArrowOpacity'),
+  setMeasureWidth: $('setMeasureWidth'), setMeasureWidthValue: $('setMeasureWidthValue'),
+  setMeasureOpacity: $('setMeasureOpacity'), setMeasureOpacityValue: $('setMeasureOpacityValue'),
   importer: $('importer'), importFile: $('importFile'), importError: $('importError'),
   importStatus: $('importStatus'), importClose: $('importClose'),
 };
@@ -51,6 +57,9 @@ const PREF_DEFAULTS = {
   flickArrowSize: DEFAULTS.flickSize, // 1-4, the game's flick size slider
   arrowOpacity: DEFAULTS.tapAlpha, // 0-3, the game's alpha sliders (drawn at value / 3)
   hitEffects: true,
+  mergeEffects: false,
+  effectParamEQLevel: AUDIO_DEFAULTS.effectParamEQLevel,
+  effectGater: AUDIO_DEFAULTS.effectGater,
   hitsoundVolume: 50, // percent; 50 is the game's own mix
   showStats: false, // fps / draw-call readout, top right
   showChartStats: false, // distance / BPM / scroll-speed readout, top left
@@ -73,10 +82,15 @@ function loadPrefs() {
     tapArrowSize: num(saved.tapArrowSize, ...ARROR_SIZE_RANGE, 1, PREF_DEFAULTS.tapArrowSize),
     flickArrowSize: num(saved.flickArrowSize, ...ARROR_SIZE_RANGE, 1, PREF_DEFAULTS.flickArrowSize),
     arrowOpacity: num(saved.arrowOpacity, ...ARROR_ALPHA_RANGE, 1, PREF_DEFAULTS.arrowOpacity),
+    mergeEffects: typeof saved.mergeEffects === 'boolean' ? saved.mergeEffects : PREF_DEFAULTS.mergeEffects,
     hitEffects: typeof saved.hitEffects === 'boolean' ? saved.hitEffects : PREF_DEFAULTS.hitEffects,
+    effectParamEQLevel: num(saved.effectParamEQLevel, 0, 10, 1, PREF_DEFAULTS.effectParamEQLevel),
+    effectGater: num(saved.effectGater, 0, 10, 1, PREF_DEFAULTS.effectGater),
     hitsoundVolume: num(saved.hitsoundVolume, 0, 100, 1, PREF_DEFAULTS.hitsoundVolume),
     showStats: typeof saved.showStats === 'boolean' ? saved.showStats : PREF_DEFAULTS.showStats,
     showChartStats: typeof saved.showChartStats === 'boolean' ? saved.showChartStats : PREF_DEFAULTS.showChartStats,
+    measureWidthLevel: measure.thickness.load(saved.measureWidthLevel, saved.measureLineWidth),
+    measureOpacityLevel: measure.opacity.load(saved.measureOpacityLevel, saved.measureLineOpacity),
   };
 }
 
@@ -112,11 +126,12 @@ async function main() {
   ]);
   await log.step('Uploading textures and compiling shaders', renderer.warmUp());
   log.finish();
+  const inView = renderer.inView.bind(renderer);
   // Judge() under autoplay: every note is a PERFECT-J, so it shows the PERFECT-J sprite (no
   // FAST/SLOW) and spawns the hit effect for its kind, fake notes included.
-  const onJudge = (note, x) => {
-    judgeSprites.spawn('perfectJ', x);
-    hitEffects.spawn(note.kind, x, note.width);
+  const onJudge = (note, x, age) => {
+    judgeSprites.spawn('perfectJ', x, age);
+    hitEffects.enqueue(note.kind, x, note.width, age);
   };
   const clearEffects = () => { hitEffects.clear(); judgeSprites.clear(); };
   const spectrum = new Spectrum(player.ctx.sampleRate);
@@ -134,13 +149,16 @@ async function main() {
 
   function loadTier(id) {
     const entry = bundle.charts.find((c) => c.id === id);
-    const chart = prepareChart(parseChart(entry.text));
+    const chart = entry.prepared ?? prepareChart(parseChart(entry.text));
+    delete entry.prepared;
     playfield = new Playfield(chart, settings);
     playfield.onJudge = onJudge;
     clearEffects();
     playfield.setNoteSpeed(prefs.scrollSpeed * 2);
     playfield.seek(player.position * 1000);
-    player.prepare(chart, AUDIO_DEFAULTS);
+    player.prepare(chart, {
+      ...AUDIO_DEFAULTS, effectGater: prefs.effectGater, effectParamEQLevel: prefs.effectParamEQLevel,
+    });
     hud.setSong({
       title: bundle.title,
       artist: bundle.artist,
@@ -164,7 +182,9 @@ async function main() {
     next.charts = next.charts.filter((c) => {
       if (c.readable) return true; // already checked (the setup step, then opening the bundle)
       try {
-        prepareChart(parseChart(c.text));
+        const chart = prepareChart(parseChart(c.text));
+        // Reuse validation without retaining every difficulty in a multi-chart bundle.
+        if (next.charts.length === 1) c.prepared = chart;
         c.readable = true;
         return true;
       } catch (e) {
@@ -214,7 +234,7 @@ async function main() {
     player.seek(0);
     const chart = loadTier(tier);
     // Start paused just before the first note so the first frame is not empty.
-    const firstNote = chart.notes.length ? Math.min(...chart.notes.map((n) => n.ms)) : 0;
+    const firstNote = chart.notes.reduce((min, n) => Math.min(min, n.ms), chart.notes[0]?.ms ?? 0);
     const at = startAt ?? Math.max(0, firstNote / 1000 - 1.5);
     player.seek(at);
     playfield.seek(at * 1000);
@@ -453,13 +473,24 @@ async function main() {
   });
 
   // --- settings popup ---
+  const measureControls = [
+    { input: ui.setMeasureWidth, output: ui.setMeasureWidthValue, scale: measure.thickness, key: 'measureWidthLevel' },
+    { input: ui.setMeasureOpacity, output: ui.setMeasureOpacityValue, scale: measure.opacity, key: 'measureOpacityLevel' },
+  ];
   const applyPrefs = () => {
     playfield.setNoteSpeed(prefs.scrollSpeed * 2); // the game's noteSpeed is twice the labelled speed
     const style = arrorStyle(prefs.tapArrowSize, prefs.flickArrowSize, prefs.arrowOpacity);
     Object.assign(settings, style); // for playfields made later (tier changes)
     playfield.setArrorStyle(style);
+    renderer.setMeasureLineStyle({
+      width: measure.thickness.value(prefs.measureWidthLevel),
+      opacity: measure.opacity.value(prefs.measureOpacityLevel),
+    });
     // GlobalSetting.DisableHitEffect: the particles only; the PERFECT text stays.
     hitEffects.enabled = prefs.hitEffects;
+    hitEffects.mergeOverlaps = prefs.mergeEffects;
+    ui.mergeEffects.checked = prefs.mergeEffects;
+    ui.mergeEffects.disabled = !prefs.hitEffects;
     if (!prefs.hitEffects) hitEffects.clear();
     player.setHitsoundVolume(prefs.hitsoundVolume / 100);
     ui.setSpeed.value = String(prefs.scrollSpeed);
@@ -468,19 +499,56 @@ async function main() {
     ui.setTapArrowSize.querySelector(`input[value="${prefs.tapArrowSize}"]`).checked = true;
     ui.setFlickArrowSize.querySelector(`input[value="${prefs.flickArrowSize}"]`).checked = true;
     ui.setArrowOpacity.querySelector(`input[value="${prefs.arrowOpacity}"]`).checked = true;
+    ui.setParamEQ.value = String(prefs.effectParamEQLevel);
+    ui.setParamEQValue.textContent = String(prefs.effectParamEQLevel);
+    ui.setGater.value = String(prefs.effectGater);
+    ui.setGaterValue.textContent = String(prefs.effectGater);
     ui.setHitsounds.value = String(prefs.hitsoundVolume);
     ui.setHitsoundsValue.textContent = `${prefs.hitsoundVolume}%`;
     ui.setStats.checked = prefs.showStats;
     ui.stats.hidden = !prefs.showStats;
     ui.setChartStats.checked = prefs.showChartStats;
     ui.chartStats.hidden = !prefs.showChartStats;
+    for (const { input, output, scale, key } of measureControls) {
+      input.value = String(prefs[key]);
+      output.textContent = scale.label(prefs[key]);
+      input.setAttribute('aria-valuetext', output.textContent);
+    }
     savePrefs(prefs);
   };
   ui.setSpeed.addEventListener('input', () => { prefs.scrollSpeed = parseFloat(ui.setSpeed.value); applyPrefs(); });
   ui.setTapArrowSize.addEventListener('change', (e) => { prefs.tapArrowSize = Number(e.target.value); applyPrefs(); });
   ui.setFlickArrowSize.addEventListener('change', (e) => { prefs.flickArrowSize = Number(e.target.value); applyPrefs(); });
   ui.setArrowOpacity.addEventListener('change', (e) => { prefs.arrowOpacity = Number(e.target.value); applyPrefs(); });
+  for (const { input, scale, key } of measureControls) {
+    input.max = String(scale.maxLevel);
+    input.addEventListener('input', () => {
+      prefs[key] = input.valueAsNumber;
+      applyPrefs();
+    });
+  }
+  ui.mergeEffects.addEventListener('change', () => { prefs.mergeEffects = ui.mergeEffects.checked; applyPrefs(); });
   ui.setEffects.addEventListener('change', () => { prefs.hitEffects = ui.setEffects.checked; applyPrefs(); });
+  // Coalesce slider events without interrupting the two playing sources.
+  let effectTimer;
+  function queueAudioUpdate() {
+    clearTimeout(effectTimer);
+    effectTimer = setTimeout(() => {
+      if (bundle) player.setEffectLevels(playfield.chart, prefs.effectParamEQLevel, prefs.effectGater);
+    }, 60);
+  }
+  ui.setParamEQ.addEventListener('input', () => {
+    prefs.effectParamEQLevel = ui.setParamEQ.valueAsNumber;
+    ui.setParamEQValue.textContent = ui.setParamEQ.value;
+    savePrefs(prefs);
+    queueAudioUpdate();
+  });
+  ui.setGater.addEventListener('input', () => {
+    prefs.effectGater = ui.setGater.valueAsNumber;
+    ui.setGaterValue.textContent = ui.setGater.value;
+    savePrefs(prefs);
+    queueAudioUpdate();
+  });
   ui.setHitsounds.addEventListener('input', () => { prefs.hitsoundVolume = parseInt(ui.setHitsounds.value, 10); applyPrefs(); });
   ui.setStats.addEventListener('change', () => { prefs.showStats = ui.setStats.checked; applyPrefs(); });
   ui.setChartStats.addEventListener('change', () => { prefs.showChartStats = ui.setChartStats.checked; applyPrefs(); });
@@ -660,23 +728,23 @@ async function main() {
     const t0 = performance.now();
     const duration = player.duration || 1;
     const songMs = player.position * 1000;
-    if (songMs > prevSongMs + MAX_STEP_MS) {
-      clearEffects();
-      playfield.seek(songMs);
-    } else {
-      playfield.update(songMs, dt);
-    }
-    prevSongMs = songMs;
-    hud.update(songMs, dt, player.position / duration);
-    renderer.setSpectrum(spectrum.update(player.music, player.hitsoundsEnabled ? player.fx : null,
-      player.playing ? player.position : null, dt, player.musicGain.gain.value));
     // Effects run on game time: frozen while paused, like the rest of the scene.
     const effectDt = player.playing ? dt : 0;
     hitEffects.update(effectDt);
     judgeSprites.update(effectDt);
+    if (songMs > prevSongMs + MAX_STEP_MS) {
+      clearEffects();
+      playfield.seek(songMs);
+    } else {
+      playfield.update(songMs, dt, effectDt);
+    }
+    prevSongMs = songMs;
+    hud.update(songMs, dt, player.position / duration);
+    renderer.setSpectrum(spectrum.update(player.playing ? player.spectrumAnalyser : null, dt));
     renderer.drawFrame(playfield, (camera) => {
-      hitEffects.draw(camera);
-      judgeSprites.draw();
+      hitEffects.flush(inView);
+      hitEffects.draw(camera, inView);
+      judgeSprites.draw(inView);
     });
     const seekValue = String(Math.round((player.position / duration) * 1000) || 0);
     // Only touch the slider when its value actually changes.

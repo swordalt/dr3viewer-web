@@ -38,6 +38,44 @@ export class LinearCurve {
 }
 
 /**
+ * Compute tangents in authored order before sorting keys by time.
+ * Ordered segments therefore stay linear, but a reordered pair can curve.
+ */
+export function makeNscCurve(keys) {
+  if (keys.every(([t], i) => !i || t > keys[i - 1][0])) return new LinearCurve(keys);
+  return new ReorderedNscCurve(keys);
+}
+
+class ReorderedNscCurve extends LinearCurve {
+  constructor(keys) {
+    const points = keys.map(([time, value]) => ({ time, value, incoming: 0, outgoing: 0 }));
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const dt = b.time - a.time;
+      a.outgoing = b.incoming = dt === 0 ? 0 : (b.value - a.value) / dt;
+    }
+    points.sort((a, b) => a.time - b.time);
+    super(points.map(p => [p.time, p.value]));
+    this.incoming = Float64Array.from(points, p => p.incoming);
+    this.outgoing = Float64Array.from(points, p => p.outgoing);
+  }
+
+  evaluate(t) {
+    const { times, values } = this;
+    const last = times.length - 1;
+    if (t <= times[0]) return values[0];
+    if (t >= times[last]) return values[last];
+    const i = findSegment(times, t);
+    const dt = times[i + 1] - times[i];
+    const u = (t - times[i]) / dt;
+    const v = 1 - u;
+    // Cubic Hermite interpolation with the original outgoing/incoming slopes.
+    return f(values[i] * v * v * (1 + 2 * u) + values[i + 1] * u * u * (1 + 2 * v)
+      + dt * u * v * (v * this.outgoing[i] - u * this.incoming[i + 1]));
+  }
+}
+
+/**
  * The camera height curve. The game fills an empty AnimationCurve with AddKey(i, HgtList[i]) for
  * i = 0..999, in ascending order. That AddKey overload ("smooth tangents") runs
  * RecalculateSplineSlope on the key it just inserted and on nothing else, and an inserted key is

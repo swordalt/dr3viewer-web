@@ -1,6 +1,7 @@
-const FFT_SIZE = 2048; // AudioSpectrum.numberOfSamples (1024) * 2
-const HIT_SOUND_MIX = 0.6;
-const MAGNITUDE_SCALE = 6;
+export const FFT_SIZE = 2048; // AudioSpectrum.numberOfSamples (1024) * 2
+// One-sided FFT magnitude, without compensating the Blackman-Harris window.
+// Display calibration only; Unity's internal FFT normalization is not exposed.
+const MAGNITUDE_SCALE = 2;
 const SENSIBILITY = 8;
 const MIDDLE_FREQUENCIES = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000,
   1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
@@ -30,18 +31,6 @@ export class Spectrum {
     this.bandMax = MIDDLE_FREQUENCIES.map((f) => index(f * BANDWIDTH));
     this.meanLevels = new Float32Array(MIDDLE_FREQUENCIES.length);
     this.usedBins = Math.max(...this.bandMax) + 1; // bins above the top band are never read
-  }
-
-  accumulate(buffer, frame, gain) {
-    if (!buffer || frame < 0 || frame + FFT_SIZE > buffer.length) return false;
-    const channels = buffer.numberOfChannels;
-    const scale = gain / channels;
-    for (let c = 0; c < channels; c++) {
-      const data = buffer.getChannelData(c);
-      const real = this.real;
-      for (let i = 0; i < FFT_SIZE; i++) real[i] += data[frame + i] * scale;
-    }
-    return true;
   }
 
   fft() {
@@ -74,18 +63,17 @@ export class Spectrum {
     }
   }
 
-  /** One AudioSpectrum.Update. `seconds` is the song position, or null when nothing is playing. */
-  update(music, fx, seconds, dt, musicScale = 1) {
+  /** Read the actual post-DSP channel-0 waveform, or decay towards silence. */
+  update(analyser, dt) {
     this.real.fill(0);
     this.imag.fill(0);
-    let any = false;
-    if (seconds !== null && music) {
-      const frame = Math.floor(seconds * music.sampleRate);
-      any = this.accumulate(music, frame, musicScale); // the track is unscaled; the game's was pre-scaled
-      any = this.accumulate(fx, frame, HIT_SOUND_MIX) || any;
-    }
-    if (any) {
-      for (let i = 0; i < FFT_SIZE; i++) this.real[i] *= this.window[i];
+    if (analyser) {
+      analyser.getFloatTimeDomainData(this.real);
+      // Post-EQ floating-point samples may exceed full scale. Scale the
+      // entire analysis window together to avoid adding clipping harmonics.
+      let peak = 1;
+      for (let i = 0; i < FFT_SIZE; i++) peak = Math.max(peak, Math.abs(this.real[i]));
+      for (let i = 0; i < FFT_SIZE; i++) this.real[i] *= this.window[i] / peak;
       this.fft();
     }
     const normalize = MAGNITUDE_SCALE / FFT_SIZE;

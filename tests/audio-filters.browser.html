@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Filter regression in Web Audio</title>
+<pre id="result">Running…</pre>
+<script type="module">
+import { buildDR3FilterCurves, scheduleDR3FilterCurves } from '../src/audio-filters.js';
+const report = document.querySelector('#result');
+const assert = (ok, message) => { if (!ok) throw Error(message); };
+const guide = (kind, start, end, pos) => ({ kind, parent_ms: start, ms: end,
+  parent_pos: pos * 16, pos: pos * 16, parent_width: 0, width: 0 });
+function nodes(ctx, slope) {
+  const paramEQ = ctx.createBiquadFilter(); paramEQ.type = 'peaking'; paramEQ.Q.value = 1;
+  const highpass = ctx.createBiquadFilter(); highpass.type = 'highpass'; highpass.Q.value = 0;
+  const lowpass = Array.from({ length: slope === 24 ? 2 : 1 }, (_, i) => {
+    const node = ctx.createBiquadFilter(); node.type = 'lowpass';
+    node.Q.value = slope === 24 ? 20 * Math.log10([.541196100146197, 1.306562964876377][i]) : 0;
+    return node;
+  });
+  return { paramEQ, highpass, lowpass };
+}
+const rms = (samples, start, end) => Math.sqrt(samples.slice(start, end).reduce((s, x) => s + x*x, 0) / (end-start));
+async function render(slope) {
+  const rate = 48000, ctx = new OfflineAudioContext(1, rate * 3, rate);
+  const filters = nodes(ctx, slope);
+  const source = ctx.createBufferSource();
+  source.buffer = ctx.createBuffer(1, rate * 3, rate);
+  const samples = source.buffer.getChannelData(0);
+  let state = 12345;
+  for (let i = 0; i < samples.length; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    samples[i] = (state / 4294967296 * 2 - 1) * .2;
+  }
+  let prev = source;
+  for (const node of [filters.paramEQ, filters.highpass, ...filters.lowpass]) { prev.connect(node); prev = node; }
+  prev.connect(ctx.destination);
+  const curves = buildDR3FilterCurves({ notes: [guide(19, 1100, 2100, .5), guide(21, 1100, 2100, .5)] }, 3);
+  scheduleDR3FilterCurves(filters, curves, ctx, 0, 0, 3);
+  // Reschedule the entire timeline as occurs with a seek before starting.
+  scheduleDR3FilterCurves(filters, curves, ctx, 0, 0, 3);
+  source.start();
+  const out = (await ctx.startRendering()).getChannelData(0);
+  assert(out.every(Number.isFinite), 'Non-finite output');
+  const baseline = rms(out, rate * .2, rate * .8);
+  const overlap = rms(out, rate * 1.2, rate * 1.8);
+  const restored = rms(out, rate * 2.2, rate * 2.8);
+  assert(overlap < baseline * .5 && restored > baseline * .9, 'Unexpected response');
+  return 20 * Math.log10(overlap / baseline);
+}
+try {
+  const legacy = await render(12), updated = await render(24);
+  assert(updated < legacy, '24 dB slope should attenuate broadband overlap more strongly');
+  report.textContent = 'PASS\nSynthetic broadband overlap (relative RMS):\n12 dB/oct LP: ' + legacy.toFixed(2) + ' dB\n24 dB/oct LP: ' + updated.toFixed(2) + ' dB';
+} catch (error) { report.textContent = 'FAIL: ' + error.stack; }
+</script>

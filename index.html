@@ -58,6 +58,7 @@
       .popup { position: fixed; right: 14px; bottom: 62px; z-index: 3; width: min(300px, calc(100vw - 28px)); padding: 6px 16px 14px;
         background: rgba(14, 19, 32, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px;
         backdrop-filter: blur(10px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); transform-origin: bottom right; animation: pop 0.14s ease-out; }
+      #settingsPanel { max-height: calc(100dvh - 76px); overflow-y: auto; overscroll-behavior: contain; }
       .popup[hidden] { display: none; }
       @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
       .popup section + section { border-top: 1px solid rgba(255, 255, 255, 0.07); }
@@ -232,13 +233,37 @@
             <label><input type="radio" name="arrowOpacity" value="3" checked /><span>Normal</span></label>
           </div>
         </div>
+        <label class="setting" for="setMeasureWidth">
+          <span class="name">Measure line thickness</span>
+          <output id="setMeasureWidthValue" for="setMeasureWidth"></output>
+          <input id="setMeasureWidth" type="range" min="0" step="1" />
+        </label>
+        <label class="setting" for="setMeasureOpacity">
+          <span class="name">Measure line opacity</span>
+          <output id="setMeasureOpacityValue" for="setMeasureOpacity"></output>
+          <input id="setMeasureOpacity" type="range" min="0" step="1" />
+        </label>
         <label class="setting toggle" for="setEffects">
           <span class="name">Hit / slash particles</span>
           <input id="setEffects" type="checkbox" role="switch" checked />
         </label>
+        <label class="setting toggle" for="mergeEffects">
+          <span class="name">Merge overlapping hit effects</span>
+          <input id="mergeEffects" type="checkbox" role="switch" />
+        </label>
       </section>
       <section>
         <h2>Audio</h2>
+        <label class="setting" for="setParamEQ">
+          <span class="name">ParamEQ</span>
+          <output id="setParamEQValue" for="setParamEQ">7</output>
+          <input id="setParamEQ" type="range" min="0" max="10" step="1" value="7" />
+        </label>
+        <label class="setting" for="setGater">
+          <span class="name">Gater</span>
+          <output id="setGaterValue" for="setGater">7</output>
+          <input id="setGater" type="range" min="0" max="10" step="1" value="7" />
+        </label>
         <label class="setting" for="setHitsounds">
           <span class="name">Hitsounds</span>
           <output id="setHitsoundsValue" for="setHitsounds">50%</output>

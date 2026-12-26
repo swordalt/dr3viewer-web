@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractHud } from './hud-layout.mjs';
-import { exportEffect, parseUnityYaml } from './particles.mjs';
+import { exportEffect, parseEffectSlots, parseUnityYaml } from './particles.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const unityAssets = path.resolve(process.argv[2] ?? process.env.DR3FP_ASSETS ?? path.join(here, '../../Assets'));
@@ -166,22 +166,22 @@ fs.writeFileSync(path.join(outDir, 'hud.json'), JSON.stringify(hud.canvases, nul
 
 // --- Hit effects: TheGameManager.prefabEffect, indexed by NoteKind ---
 const sceneText = fs.readFileSync(path.join(unityAssets, 'Scenes/game.unity'), 'utf8');
-const effectBlock = sceneText.match(/\n {2}prefabEffect:\r?\n((?: {2}- .*\r?\n)+)/)[1];
-const effectGuids = [...effectBlock.matchAll(/guid: (\w+)/g)].map((m) => m[1]);
-manifest.effects = { byKind: [], prefabs: {} };
+const prefabs = {};
 const copyEffectTexture = (abs) => exportSprite(path.relative(unityAssets, abs), `effects/tex/${path.basename(abs)}`).file;
-for (const guid of effectGuids) {
+const byKind = parseEffectSlots(sceneText).map(guid => {
+  if (guid === null) return null;
   const prefab = findByGuid(guid);
   const name = path.basename(prefab, '.prefab');
-  if (!manifest.effects.prefabs[name]) {
+  if (!prefabs[name]) {
     const data = exportEffect(prefab, findByGuid, copyEffectTexture);
     const file = `effects/${name}.json`;
     fs.mkdirSync(path.join(outDir, 'effects'), { recursive: true });
     fs.writeFileSync(path.join(outDir, file), JSON.stringify(data));
-    manifest.effects.prefabs[name] = file;
+    prefabs[name] = file;
   }
-  manifest.effects.byKind.push(name);
-}
+  return name;
+});
+manifest.effects = { byKind, prefabs };
 
 // --- Judgement sprite: HanteiPrefab (Prefabs/Game/SpriteJudge.prefab) and its JudgeImage curves ---
 {

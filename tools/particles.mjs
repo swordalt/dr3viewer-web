@@ -7,6 +7,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 
+// Slot indices correspond to NoteKind, including empty and repeated references.
+export function parseEffectSlots(scene) {
+  const block = scene.match(/^  prefabEffect:[ \t]*\r?\n((?:  - [^\r\n]+(?:\r?\n|$))+)/m);
+  if (!block) throw new Error('Missing or invalid prefabEffect list.');
+  return block[1].trim().split(/\r?\n/).map((line, index) => {
+    if (/\bfileID:\s*0\s*[,}]/.test(line)) return null;
+    const guid = line.match(/\bguid:\s*(\w+)/)?.[1];
+    if (!guid) throw new Error('Missing prefab GUID at slot ' + index);
+    return guid;
+  });
+}
+
 export function parseUnityYaml(file) {
   const text = fs.readFileSync(file, 'utf8');
   const parts = text.split(/^--- !u!(\d+) &(-?\d+).*$/m);
@@ -76,7 +88,6 @@ function material(matPath, resolveGuid, copyTexture) {
 export function exportEffect(prefabPath, resolveGuid, copyTexture) {
   const objs = parseUnityYaml(prefabPath);
   const byClass = (cls) => [...objs.entries()].filter(([, o]) => o.cls === cls);
-  const goName = (id) => objs.get(String(id))?.data.m_Name;
   const transforms = new Map(byClass('4').map(([, o]) => [String(o.data.m_GameObject.fileID), o.data]));
   const renderers = new Map(byClass('199').map(([, o]) => [String(o.data.m_GameObject.fileID), o.data]));
   const systems = byClass('198');
@@ -86,6 +97,7 @@ export function exportEffect(prefabPath, resolveGuid, copyTexture) {
   const out = systems.map(([, o]) => {
     const d = o.data;
     const go = String(d.m_GameObject.fileID);
+    const gameObject = objs.get(go).data;
     const t = transforms.get(go);
     const isRoot = !t.m_Father || t.m_Father.fileID === '0';
     const r = renderers.get(go);
@@ -93,7 +105,8 @@ export function exportEffect(prefabPath, resolveGuid, copyTexture) {
     const S = d.ShapeModule;
     const E = d.EmissionModule;
     const sys = {
-      name: goName(go),
+      name: gameObject.m_Name,
+      active: gameObject.m_IsActive !== 0,
       root: isRoot,
       // Children sit at their local offset from the root; the root itself is placed at the hit.
       position: isRoot ? [0, 0, 0] : [t.m_LocalPosition.x, t.m_LocalPosition.y, t.m_LocalPosition.z],

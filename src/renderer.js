@@ -1,5 +1,10 @@
+import { NOTE_SPAWN_DISTANCE } from './playfield.js';
 import * as THREE from 'three';
+import { speedChangeAlpha } from './speed-change.js';
 import { loadImage } from './ui-canvas.js';
+
+const TRACK_HALF_WIDTH = 8.25;
+const MEASURE_RENDER_DISTANCE = 110;
 
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
 
@@ -188,6 +193,7 @@ export class SceneRenderer {
     this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.3, 120);
     this.camera.matrixAutoUpdate = false;
     this.cameraPos = [0, 0, 0];
+    this.viewSlope = Infinity;
     // Unity-space camera basis, for anything that has to face the camera (particles).
     this.cameraBasis = { position: this.cameraPos, right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, 1], fov: this.camera.fov };
 
@@ -270,6 +276,23 @@ export class SceneRenderer {
     this.noteBatchList = Object.values(this.noteBatches);
     for (const b of this.noteBatchList) this.mainRoot.add(b.mesh);
 
+    this.measureGeometry = new THREE.PlaneGeometry(1, 1);
+    this.measureMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.measureQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    this.measureMatrix = new THREE.Matrix4();
+    this.measurePosition = new THREE.Vector3();
+    this.measureScale = new THREE.Vector3();
+    this.measureWidth = 0;
+    this.measureMesh = this.createMeasureMesh(1);
+    this.mainRoot.add(this.measureMesh);
+
     // Tail ribbons, one batch per tail material (MeshDrawer), in the mesh pass.
     this.tailBatches = [];
     for (const img of tails) {
@@ -329,11 +352,48 @@ export class SceneRenderer {
     this.backdrop.matrixAutoUpdate = false; // scale is set in resize()
     this.bgScene.add(this.backdrop);
 
+    // BackgroundCanvas uses two sprite-less images, sized like the nebula.
+    // The renderer outputs linear RGB directly, so use the raw RGB bytes.
+    const overlay = (name, r, g, b) => {
+      const material = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(r / 255, g / 255, b / 255),
+        transparent: true, opacity: 0, depthTest: false, depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(bgGeo, material);
+      mesh.name = name;
+      this.backdrop.add(mesh);
+      return mesh;
+    };
+    this.speedOpacity = { down: 0, up: 0 };
+    this.speedDown = overlay('ImageSpeedDown', 127, 160, 255);
+    this.speedUp = overlay('ImageSpeedUp', 255, 160, 127);
+
     // --- mesh pass (layer 9) ---
     const [bw, bh] = size('background');
-    // BackGround2 (y -0.3, faint) is slightly further from the camera than BackGround, so first.
-    this.meshRoot.add(this.flatSprite(tex.background, 0, -0.3, 16, bw * 6.25, bh * 6.25, [0, 0.19607843, 0.39215687, 0.078431375], 0));
-    this.meshRoot.add(this.flatSprite(tex.background, 0, -0.1, 16, bw * 6.25, bh * 6.25, [0, 0.19607843, 0.39215687, 0.78431374], 1));
+    // Both grid layers share a white alpha mask.
+    const gridColor = [0, 128 / 255, 1];
+    this.meshRoot.add(this.flatSprite(tex.background, 0, -0.3, 16, bw * 6.25, bh * 6.25, [...gridColor, 20 / 255], 0));
+    this.meshRoot.add(this.flatSprite(tex.background, 0, -0.1, 16, bw * 6.25, bh * 6.25, [...gridColor, 100 / 255], 1));
+
+    const w = TRACK_HALF_WIDTH;
+    const trackGeometry = new THREE.BufferGeometry();
+    trackGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
+      -w, -0.2, -10,  w, -0.2, -10,
+      -w, -0.2, NOTE_SPAWN_DISTANCE,  w, -0.2, NOTE_SPAWN_DISTANCE,
+    ], 3));
+    trackGeometry.setIndex([0, 1, 2, 2, 1, 3]);
+    const trackBackground = new THREE.Mesh(trackGeometry, new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.1,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }));
+    trackBackground.renderOrder = 1.5;
+    trackBackground.frustumCulled = false;
+    this.meshRoot.add(trackBackground);
+
     // Judge beams: BeamGroup (z 5.5) children at local y 5 -> world z 10.5; sprite 1x10, scale (1,2).
     // All 16 in one mesh; their colours are rewritten only when a beam changes.
     const [beamW, beamH] = size('beam');
@@ -452,6 +512,15 @@ export class SceneRenderer {
     basis.up[0] = e[4]; basis.up[1] = e[5]; basis.up[2] = e[6];
     basis.forward[0] = e[8]; basis.forward[1] = e[9]; basis.forward[2] = e[10];
     basis.fov = this.camera.fov;
+    this.viewSlope = Math.tan(basis.fov * Math.PI / 360) * Math.hypot(1, this.camera.aspect);
+  }
+
+  inView(x, y, z, radius) {
+    const { position, forward } = this.cameraBasis;
+    const dx = x - position[0], dy = y - position[1], dz = z - position[2];
+    const depth = dx * forward[0] + dy * forward[1] + dz * forward[2];
+    const limit = (Math.max(0, depth) + radius) * this.viewSlope + radius;
+    return dx * dx + dy * dy + dz * dz - depth * depth <= limit * limit;
   }
 
   updateBeams(playfield) {
@@ -479,8 +548,14 @@ export class SceneRenderer {
     if (beforeRender) beforeRender(this.cameraBasis);
 
     this.updateBeams(playfield);
+    this.fillMeasureLines(playfield);
     this.fillNotes(playfield);
     this.fillSpectrum();
+    const { down, up } = speedChangeAlpha(playfield.speedChanges, playfield.now, this.speedOpacity);
+    this.speedDown.visible = down > 0;
+    this.speedUp.visible = up > 0;
+    this.speedDown.material.opacity = down;
+    this.speedUp.material.opacity = up;
 
     const gl = this.gl;
     gl.info.reset();
@@ -490,6 +565,55 @@ export class SceneRenderer {
     gl.render(this.meshScene, this.camera);
     gl.clearDepth();
     gl.render(this.mainScene, this.camera);
+  }
+
+  createMeasureMesh(capacity) {
+    const mesh = new THREE.InstancedMesh(this.measureGeometry, this.measureMaterial, capacity);
+    mesh.count = 0;
+    mesh.renderOrder = 0.5;
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  setMeasureLineStyle({ width, opacity }) {
+    this.measureWidth = width;
+    this.measureMaterial.opacity = opacity;
+    this.measureMesh.visible = width > 0 && opacity > 0;
+  }
+
+  fillMeasureLines(playfield) {
+    const lines = playfield.chart.measureLines;
+    if (!lines?.length || this.measureWidth <= 0 || this.measureMaterial.opacity <= 0) {
+      this.measureMesh.count = 0;
+      return;
+    }
+
+    if (lines.length > this.measureMesh.instanceMatrix.count) {
+      this.mainRoot.remove(this.measureMesh);
+      this.measureMesh.dispose();
+      this.measureMesh = this.createMeasureMesh(lines.length);
+      this.mainRoot.add(this.measureMesh);
+    }
+
+    let count = 0;
+    const { measureQuaternion, measureMatrix, measurePosition, measureScale } = this;
+
+    for (const line of lines) {
+      // SC stops and reversals make distance unreliable for expiry.
+      if (line.ms <= playfield.now) continue;
+
+      const z = 0.01 * (line.distance - playfield.distance) * playfield.realNoteSpeed;
+      if (Math.abs(z) > MEASURE_RENDER_DISTANCE) continue;
+
+      const halfThickness = (1 + z / 80) * this.measureWidth;
+      measurePosition.set(0, 0.01, z);
+      measureScale.set(16, halfThickness * 2, 1);
+      measureMatrix.compose(measurePosition, measureQuaternion, measureScale);
+      this.measureMesh.setMatrixAt(count++, measureMatrix);
+    }
+
+    this.measureMesh.count = count;
+    this.measureMesh.instanceMatrix.needsUpdate = true;
   }
 
   fillNotes(playfield) {
@@ -510,10 +634,13 @@ export class SceneRenderer {
     const active = playfield.active;
     for (let i = 0; i < active.length; i++) {
       const n = active[i];
+      // A pending NSC has no drawable geometry before its first key.
+      if (!n.tail && n.drawNsc?.multi && playfield.now < n.maxtime) continue;
       const t = playfield.place(n, places[i] ?? (places[i] = {}));
 
-      // Tail ribbon (MeshDrawer.AddQue), drawn unless it is entirely behind the judge line.
-      if (n.tail && n.tailMaterial >= 0 && !(t.z <= 0 && t.pz <= 0)) {
+      // SC stops and reversals can leave a live ribbon behind z=0.
+      // The camera frustum, not the judgement line, clips its geometry.
+      if (n.tail && n.tailMaterial >= 0) {
         const pp = n.parent_pos - 8;
         const p = n.pos - 8;
         const pr = pp + n.parent_width;
@@ -531,7 +658,9 @@ export class SceneRenderer {
         this.tailBatches[n.tailMaterial].add(P, TAIL_U, 0, 1, 1, 1, 1, 1);
       }
 
+      // Ribbons can cross the view even when both endpoints lie outside.
       const info = this.noteInfo[n.kind];
+      if (info && !n.arror && !this.inView(t.x, t.y, t.z, (Math.abs(n.width) + Math.abs(t.depth)) / 2)) continue;
       if (info) {
         const dx = t.x - cx, dy = t.y - cy, dz = t.z - cz;
         const s = take();

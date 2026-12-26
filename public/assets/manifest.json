@@ -964,9 +964,9 @@
       "hit-white-2",
       "hit-white-2",
       "hit-white-2",
-      "hit-yellow-1",
-      "hit-yellow-1",
-      "hit-yellow-1"
+      "hit-white-2",
+      "hit-red-1",
+      "hit-red-1"
     ],
     "prefabs": {
       "hit-yellow-1": "effects/hit-yellow-1.json",
@@ -976,7 +976,8 @@
       "hit-white-4": "effects/hit-white-4.json",
       "hit-line-h": "effects/hit-line-h.json",
       "hit-white-2": "effects/hit-white-2.json",
-      "hit-line-v": "effects/hit-line-v.json"
+      "hit-line-v": "effects/hit-line-v.json",
+      "hit-red-1": "effects/hit-red-1.json"
     }
   },
   "judge": {
